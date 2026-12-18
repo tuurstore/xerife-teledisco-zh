@@ -20,8 +20,8 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest/download/Xerife-TeleDisco-Instalador.exe"><b>⬇ 下载安装版</b></a> &nbsp;·&nbsp;
-  <a href="../../releases/latest/download/Xerife-TeleDisco-Portatil.exe"><b>⬇ 下载便携版</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/tuurstore/xerife-teledisco-zh/releases/download/v0.10.0-zh/Xerife-TeleDisco-0.10.0-instalador.exe"><b>⬇ 下载安装版</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/tuurstore/xerife-teledisco-zh/releases/download/v0.10.0-zh/Xerife-TeleDisco-0.10.0-portatil.exe"><b>⬇ 下载便携版</b></a> &nbsp;·&nbsp;
   <a href="https://www.youtube.com/@xerifetech">▶ Xerife Tech 频道</a>
 </p>
 
@@ -64,10 +64,10 @@ Telegram 不限制你可存储的总空间，只限制单个文件的大小（2 
 
 | 文件 | 适用人群 |
 |---|---|
-| [**Xerife-TeleDisco-Instalador.exe**](../../releases/latest/download/Xerife-TeleDisco-Instalador.exe) | 带快捷方式安装，随 Windows 启动，并自动安装 WinFsp |
-| [**Xerife-TeleDisco-Portatil.exe**](../../releases/latest/download/Xerife-TeleDisco-Portatil.exe) | 免安装直接运行；数据保存在 .exe 旁的 `TeleDisco-dados` 文件夹 |
+| [**Xerife-TeleDisco-Instalador.exe**](https://github.com/tuurstore/xerife-teledisco-zh/releases/download/v0.10.0-zh/Xerife-TeleDisco-0.10.0-instalador.exe) | 带快捷方式安装，随 Windows 启动，并自动安装 WinFsp |
+| [**Xerife-TeleDisco-Portatil.exe**](https://github.com/tuurstore/xerife-teledisco-zh/releases/download/v0.10.0-zh/Xerife-TeleDisco-0.10.0-portatil.exe) | 免安装直接运行；数据保存在 .exe 旁的 `TeleDisco-dados` 文件夹 |
 
-1. 下载上面任一文件（或在 [Releases](../../releases) 查看所有版本）。
+1. 下载上面任一文件（或在 [Releases](https://github.com/tuurstore/xerife-teledisco-zh/releases) 查看所有版本）。
 2. 如果出现"Windows 已保护你的电脑"，点击**更多信息 › 仍要运行**（本程序没有购买数字签名）。
 3. 如果 Windows 请求安装 **WinFsp**（用于创建盘符的驱动）的权限，点击**是**。
 4. 用手机上的 Telegram 扫描二维码。完成：云盘会自动出现。

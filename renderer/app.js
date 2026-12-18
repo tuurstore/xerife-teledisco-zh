@@ -1,4 +1,4 @@
-// Interface do Xerife TeleDisco (sem Node: só window.api via preload)
+// Xerife TeleDisco 界面（无 Node：仅通过 preload 的 window.api）
 const $ = (id) => document.getElementById(id);
 const api = window.api;
 let estado = null;
@@ -38,7 +38,7 @@ function render(s) {
   estado = s;
   const logado = s.status === 'conectado' || s.status === 'montado';
   document.querySelector('nav').classList.toggle('oculto', !logado);
-  $('usuario').innerHTML = s.user ? `Conectado como<br><b></b>` : '';
+  $('usuario').innerHTML = s.user ? `已登录<br><b></b>` : '';
   if (s.user) $('usuario').querySelector('b').textContent = s.user.name || s.user.phone;
 
   $('semChave').classList.toggle('oculto', !!s.hasApi);
@@ -46,7 +46,7 @@ function render(s) {
     mostrar('telaLogin');
     const reconectando = s.status === 'reconectando';
     $('passoReconectando').classList.toggle('oculto', !reconectando);
-    $('dicaReconectando').textContent = s.semRede ? 'Sem internet ou o Telegram não respondeu. Tentando de novo sozinho... (o login continua salvo)' : 'Usando o login salvo. Não precisa escanear de novo.';
+    $('dicaReconectando').textContent = s.semRede ? '没有网络，或 Telegram 没有响应。正在自动重试...（登录信息仍然保留）' : '正在使用已保存的登录信息，无需再次扫码。';
     const inicio = s.status === 'desconectado' || s.status === 'aguardando-qr';
     $('abas').classList.toggle('oculto', !inicio);
     $('passoQr').classList.toggle('oculto', !(inicio && aba === 'qr'));
@@ -56,7 +56,7 @@ function render(s) {
     document.querySelectorAll('.aba').forEach((x) => x.classList.toggle('ativo', x.dataset.aba === aba));
     if (s.qr) { $('qrImg').src = s.qr.dataUrl; $('qrCarregando').classList.add('oculto'); }
     else { $('qrImg').removeAttribute('src'); $('qrCarregando').classList.remove('oculto'); }
-    // QR Code começa sozinho, sem clicar em nada
+    // 二维码自动生成，无需点击任何按钮
     if (s.hasApi && aba === 'qr' && s.status === 'desconectado' && !qrPedido) { qrPedido = true; api.qrIniciar(); }
     if (s.status === 'aguardando-qr') qrPedido = true;
   } else {
@@ -69,8 +69,8 @@ function render(s) {
   const m = s.mounted;
   $('disco').classList.toggle('montado', !!m);
   $('discoTitulo').textContent = m ? `TeleDisco (${m.letter}:)` : 'TeleDisco';
-  $('discoSub').textContent = m ? 'Montado — abra pelo Explorador de Arquivos como um HD comum' : (logado ? 'Pronto para montar' : 'Desconectado');
-  $('discoUso').textContent = `${fmt(s.stats.bytes)} usados · espaço ilimitado`;
+  $('discoSub').textContent = m ? '已挂载 — 像普通硬盘一样在文件资源管理器中打开' : (logado ? '可以挂载' : '未连接');
+  $('discoUso').textContent = `${fmt(s.stats.bytes)} 已用 · 空间无限`;
   $('btMontar').classList.toggle('oculto', !!m);
   $('btAbrir').classList.toggle('oculto', !m);
   $('btDesmontar').classList.toggle('oculto', !m);
@@ -83,21 +83,21 @@ function render(s) {
     sel.dataset.l = letras.join();
   }
   sel.value = letras.includes(atual) ? atual : (letras.includes(s.letter) ? s.letter : letras[letras.length - 1] || '');
-  $('nArq').textContent = s.stats.files.toLocaleString('pt-BR');
-  $('nPastas').textContent = s.stats.dirs.toLocaleString('pt-BR');
+  $('nArq').textContent = s.stats.files.toLocaleString('zh-CN');
+  $('nPastas').textContent = s.stats.dirs.toLocaleString('zh-CN');
   $('nUso').textContent = fmt(s.stats.bytes);
-  $('nModo').textContent = m ? (m.mode === 'rclone' ? 'Completo' : 'Nativo') : '—';
+  $('nModo').textContent = m ? (m.mode === 'rclone' ? '完整' : '原生') : '—';
   $('avisoWinfsp').classList.toggle('oculto', s.winfsp);
   if (s.channel) $('nomeCanal').textContent = s.channel.title;
   const mi = s.miniaturas;
-  $('infoMiniaturas').textContent = !mi || !mi.ligado ? 'Desligado.' : !s.mounted ? 'Começa quando a unidade estiver montada.'
-    : mi.total ? `${mi.feitos.toLocaleString('pt-BR')} de ${mi.total.toLocaleString('pt-BR')} prontos${mi.rodando ? ' — preparando...' : mi.feitos >= mi.total ? ' ✓' : ''}` : (mi.ativo ? 'Começando...' : '');
-  $('infoPrevias').textContent = s.previas ? `Em uso: ${fmt(s.previas.bytes)} de ${fmt(s.previas.limite)} (${s.previas.arquivos.toLocaleString('pt-BR')} prévias)` : (s.cachePreviasMB === 0 ? 'Desligado: nada é guardado no disco.' : '');
+  $('infoMiniaturas').textContent = !mi || !mi.ligado ? '已关闭。' : !s.mounted ? '挂载云盘后开始。'
+    : mi.total ? `${mi.feitos.toLocaleString('zh-CN')} / ${mi.total.toLocaleString('zh-CN')} 已就绪${mi.rodando ? ' — 正在准备...' : mi.feitos >= mi.total ? ' ✓' : ''}` : (mi.ativo ? '正在开始...' : '');
+  $('infoPrevias').textContent = s.previas ? `使用中：${fmt(s.previas.bytes)} / ${fmt(s.previas.limite)}（${s.previas.arquivos.toLocaleString('zh-CN')} 个预览）` : (s.cachePreviasMB === 0 ? '已关闭：不在磁盘保存任何内容。' : '');
   $('infoPastaCache').textContent = s.pastaCache || '';
   renderCifra(s.cifra);
 
   const at = $('atividade');
-  if (!s.activity.length) at.innerHTML = '<p class="vazio">Nenhuma transferência agora.</p>';
+  if (!s.activity.length) at.innerHTML = '<p class="vazio">当前没有传输任务。</p>';
   else {
     at.innerHTML = '';
     for (const a of s.activity) {
@@ -117,7 +117,7 @@ function render(s) {
   if (fim) log.scrollTop = log.scrollHeight;
 }
 
-// ---------- eventos ----------
+// ---------- 事件 ----------
 document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', async () => {
   document.querySelectorAll('.nav').forEach((x) => x.classList.toggle('ativo', x === b));
   telaAtual = b.dataset.tela;
@@ -134,7 +134,7 @@ function normalizaTelefone(p) {
   let d = s.replace(/[^0-9]/g, '');
   if (s.startsWith('00')) d = d.slice(2);
   if (!temMais) { d = d.replace(/^0+/, ''); if (d.length === 10 || d.length === 11) d = '55' + d; }
-  // Brasil: tira o 0 antes do DDD (+55 0 92 ...) e confere o formato
+  // 巴西：去掉区号前的 0（+55 0 92 ...），并校验格式
   if (d.startsWith('55')) {
     d = '55' + d.slice(2).replace(/^0+/, '');
     const resto = d.slice(2);
@@ -144,46 +144,46 @@ function normalizaTelefone(p) {
   return '+' + d;
 }
 
-const previa = () => { const v = $('tel').value.trim(); const n = normalizaTelefone(v); $('telPrevia').textContent = v ? (n ? 'O código vai para: ' + n : 'Número incompleto: digite DDD + número.') : ''; };
+const previa = () => { const v = $('tel').value.trim(); const n = normalizaTelefone(v); $('telPrevia').textContent = v ? (n ? '验证码将发送到：' + n : '号码不完整：请输入区号和号码。') : ''; };
 $('tel').addEventListener('input', previa);
 document.querySelectorAll('.aba').forEach((b) => b.addEventListener('click', () => {
   aba = b.dataset.aba;
   document.querySelectorAll('.aba').forEach((x) => x.classList.toggle('ativo', x === b));
   if (aba === 'tel') { api.qrCancelar(); setTimeout(() => $('tel').focus(), 50); }
-  else qrPedido = false; // volta a gerar o QR
+  else qrPedido = false; // 返回重新生成二维码
   if (estado) render(estado);
 }));
 api.aoErro((m) => { toast(m, true); qrPedido = aba === 'qr'; setTimeout(() => { qrPedido = false; if (estado) render(estado); }, 5000); });
 $('btCodigo').onclick = async () => {
   const r = await chamar($('btCodigo'), 'enviarCodigo', $('tel').value);
-  if (r) { $('dicaCod').textContent = r.viaApp ? 'O código chegou no app do Telegram (conversa "Telegram").' : 'O código foi enviado por SMS.'; setTimeout(() => $('cod').focus(), 50); }
+  if (r) { $('dicaCod').textContent = r.viaApp ? '验证码已发送到 Telegram 应用（"Telegram" 对话）。' : '验证码已通过短信发送。'; setTimeout(() => $('cod').focus(), 50); }
 };
 $('btVoltarTel').onclick = () => { aba = 'tel'; render({ ...estado, status: 'desconectado' }); };
 $('btEntrar').onclick = async () => {
   const r = await chamar($('btEntrar'), 'entrar', $('cod').value);
-  if (r && !r.needPassword) toast('Conectado! Montando a unidade...');
+  if (r && !r.needPassword) toast('登录成功！正在挂载云盘...');
   if (r && r.needPassword) setTimeout(() => $('senha').focus(), 50);
 };
 $('btSenha').onclick = async () => {
   const r = await chamar($('btSenha'), 'senha', $('senha').value);
   $('senha').value = '';
-  if (r) toast('Conectado! Montando a unidade...');
+  if (r) toast('登录成功！正在挂载云盘...');
 };
 for (const [inp, bt] of [['tel', 'btCodigo'], ['cod', 'btEntrar'], ['senha', 'btSenha']]) {
   $(inp).addEventListener('keydown', (e) => { if (e.key === 'Enter') $(bt).click(); });
 }
 
 $('btMontar').onclick = async () => {
-  toast('Montando a unidade...');
-  if (await chamar($('btMontar'), 'montar', $('letra').value)) toast('Unidade montada! Abra o Explorador de Arquivos.');
+  toast('正在挂载云盘...');
+  if (await chamar($('btMontar'), 'montar', $('letra').value)) toast('云盘已挂载！请打开文件资源管理器。');
 };
 $('btAbrir').onclick = () => api.abrirUnidade();
 $('btOutraConta').onclick = () => { qrPedido = false; api.pararReconexao(); };
-$('btWinfsp').onclick = async () => { toast('Instalando o WinFsp... confirme a permissão do Windows.'); if (await chamar($('btWinfsp'), 'instalarWinfsp')) toast('WinFsp instalado! A unidade agora aceita arquivos de qualquer tamanho.'); };
+$('btWinfsp').onclick = async () => { toast('正在安装 WinFsp... 请确认 Windows 的权限提示。'); if (await chamar($('btWinfsp'), 'instalarWinfsp')) toast('WinFsp 已安装！云盘现在可以存放任意大小的文件了。'); };
 $('btDesmontar').onclick = () => chamar($('btDesmontar'), 'desmontar');
 $('letra').addEventListener('focus', () => api.letras());
 
-let pastaCacheEscolhida; // undefined = não mudou; '' = padrão
+let pastaCacheEscolhida; // undefined = 未更改；'' = 默认
 const modoEscolhido = () => (document.querySelector('input[name=modoEnvio]:checked') || {}).value || 'direto';
 const atualizaModo = () => $('lblCache').classList.toggle('oculto', modoEscolhido() !== 'cache');
 document.querySelectorAll('input[name=modoEnvio]').forEach((r) => r.addEventListener('change', atualizaModo));
@@ -204,79 +204,79 @@ async function carregarOpcoes() {
 }
 $('btPastaCache').onclick = async () => {
   const p = await chamar($('btPastaCache'), 'escolherPastaCache');
-  if (p) { pastaCacheEscolhida = p; $('infoPastaCache').textContent = p + '  (clique em Salvar)'; }
+  if (p) { pastaCacheEscolhida = p; $('infoPastaCache').textContent = p + '  （点击“保存”生效）'; }
 };
-$('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = 'Pasta padrão (clique em Salvar)'; };
+$('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = '默认文件夹（点击“保存”生效）'; };
 $('btSalvarOpc').onclick = async () => {
   const o = { autoMount: $('optAutoMount').checked, autoStart: $('optAutoStart').checked, cacheSizeGB: Number($('optCache').value), miniaturas: $('optMiniaturas').checked, modoEnvio: modoEscolhido(), cachePreviasMB: Number($('optPrevias').value) };
   if (pastaCacheEscolhida !== undefined) o.pastaCache = pastaCacheEscolhida;
   const r = await chamar($('btSalvarOpc'), 'salvarOpcoes', o);
   if (!r) return;
   pastaCacheEscolhida = undefined;
-  toast(r.remontar === 'feito' ? 'Opções salvas. A unidade foi remontada com o novo modo.' : r.remontar === 'depois' ? 'Opções salvas. O novo modo vale quando os envios terminarem e a unidade for montada de novo.' : 'Opções salvas.');
+  toast(r.remontar === 'feito' ? '选项已保存。云盘已用新模式重新挂载。' : r.remontar === 'depois' ? '选项已保存。新模式将在当前上传完成、云盘重新挂载后生效。' : '选项已保存。');
   carregarOpcoes();
 };
 
-// ---------- criptografia opcional ----------
+// ---------- 可选加密 ----------
 function renderCifra(c) {
   if (!c) return;
   $('cifraNova').classList.toggle('oculto', c.existe);
   $('cifraDesbloq').classList.toggle('oculto', !c.precisaSenha);
   $('cifraAtiva').classList.toggle('oculto', !(c.existe && c.desbloqueada));
   if (document.activeElement !== $('optCifrar')) $('optCifrar').checked = c.ligado;
-  $('cifraStatus').textContent = !c.existe ? 'Desligada.'
-    : c.precisaSenha ? 'Esta conta tem arquivos cifrados. Digite a senha para abri-los neste computador.'
-    : c.ligado ? '🔒 Ligada: os próximos arquivos enviados vão cifrados.' : 'Desligada para os próximos envios (os arquivos já cifrados continuam abrindo).';
+  $('cifraStatus').textContent = !c.existe ? '已关闭。'
+    : c.precisaSenha ? '此账户有加密文件。请输入密码以在本机打开。'
+    : c.ligado ? '🔒 已开启：之后上传的文件将被加密。' : '之后的上传已关闭加密（已加密的文件仍可打开）。';
 }
 const limpaSenhas = () => ['cifraSenha1', 'cifraSenha2', 'cifraSenhaDesbloq', 'cifraAtual', 'cifraNova1', 'cifraNova2'].forEach((id) => { $(id).value = ''; });
 $('btCifraLigar').onclick = async () => {
-  if ($('cifraSenha1').value.length < 6) return toast('A senha precisa ter pelo menos 6 caracteres.', true);
-  if ($('cifraSenha1').value !== $('cifraSenha2').value) return toast('As duas senhas não são iguais.', true);
-  if (!confirm('Anote essa senha em um lugar seguro. Se esquecer, ninguém consegue abrir os arquivos cifrados. Ligar a criptografia?')) return;
-  if (await chamar($('btCifraLigar'), 'cifraLigar', $('cifraSenha1').value)) { limpaSenhas(); toast('Criptografia ligada.'); }
+  if ($('cifraSenha1').value.length < 6) return toast('密码至少需要 6 个字符。', true);
+  if ($('cifraSenha1').value !== $('cifraSenha2').value) return toast('两次输入的密码不一致。', true);
+  if (!confirm('请把这个密码记在安全的地方。如果忘记，任何人都无法打开加密文件。确定开启加密吗？')) return;
+  if (await chamar($('btCifraLigar'), 'cifraLigar', $('cifraSenha1').value)) { limpaSenhas(); toast('加密已开启。'); }
 };
 $('btCifraDesbloq').onclick = async () => {
-  if (await chamar($('btCifraDesbloq'), 'cifraDesbloquear', $('cifraSenhaDesbloq').value)) { limpaSenhas(); toast('Senha aceita: os arquivos cifrados já abrem aqui.'); }
+  if (await chamar($('btCifraDesbloq'), 'cifraDesbloquear', $('cifraSenhaDesbloq').value)) { limpaSenhas(); toast('密码正确：加密文件现在可以在这里打开了。'); }
 };
 $('optCifrar').onchange = async () => {
   const r = await chamar(null, $('optCifrar').checked ? 'cifraLigar' : 'cifraDesligar', '');
-  if (r) toast($('optCifrar').checked ? 'Os próximos arquivos vão cifrados.' : 'Criptografia desligada para os próximos envios.');
+  if (r) toast($('optCifrar').checked ? '之后上传的文件将被加密。' : '之后的上传已关闭加密。');
 };
 $('btCifraTrocar').onclick = async () => {
-  if ($('cifraNova1').value !== $('cifraNova2').value) return toast('As duas senhas novas não são iguais.', true);
-  if (await chamar($('btCifraTrocar'), 'cifraTrocar', $('cifraAtual').value, $('cifraNova1').value)) { limpaSenhas(); toast('Senha trocada.'); }
+  if ($('cifraNova1').value !== $('cifraNova2').value) return toast('两次输入的新密码不一致。', true);
+  if (await chamar($('btCifraTrocar'), 'cifraTrocar', $('cifraAtual').value, $('cifraNova1').value)) { limpaSenhas(); toast('密码已修改。'); }
 };
-$('btBackup').onclick = async () => { if (await chamar($('btBackup'), 'backup')) toast('Índice salvo no canal.'); };
+$('btBackup').onclick = async () => { if (await chamar($('btBackup'), 'backup')) toast('索引已保存到频道。'); };
 $('btDados').onclick = () => api.abrirDados();
-$('btLimparPrevias').onclick = async () => { if (await chamar($('btLimparPrevias'), 'limparPrevias')) toast('Cache de carregamento limpo.'); };
+$('btLimparPrevias').onclick = async () => { if (await chamar($('btLimparPrevias'), 'limparPrevias')) toast('加载缓存已清理。'); };
 $('btSair').onclick = async () => {
-  if (!confirm('Sair da conta? A unidade será desmontada. Os arquivos continuam no canal do Telegram.')) return;
+  if (!confirm('退出登录？云盘将被卸载。文件仍保留在 Telegram 频道中。')) return;
   await chamar($('btSair'), 'sair');
 };
 
-// ---------- sincronização ----------
+// ---------- 同步 ----------
 let conversas = null;
-const quando = (t) => (t ? new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const quando = (t) => (t ? new Date(t).toLocaleString('zh-CN', { dateStyle: 'short', timeStyle: 'short' }) : '');
 function renderSync(sy) {
   if (!sy) return;
   const st = $('syncStatus');
   if (sy.rodando) {
     const p = sy.progresso;
-    st.textContent = p ? `Sincronizando "${p.conversa}"... ${p.vistos} verificados, ${p.novos} novos` : 'Sincronizando...';
-  } else if (sy.ultimo) st.textContent = `Última sincronização: ${quando(sy.ultimo)} · ${sy.marcadas} conversa(s) marcada(s)`;
-  else st.textContent = sy.marcadas ? `${sy.marcadas} conversa(s) marcada(s). Clique em Sincronizar agora.` : 'Ainda não sincronizado. Marque as conversas abaixo e clique em Sincronizar agora.';
+    st.textContent = p ? `正在同步 "${p.conversa}"... 已检查 ${p.vistos} 条，新增 ${p.novos} 条` : '正在同步...';
+  } else if (sy.ultimo) st.textContent = `上次同步：${quando(sy.ultimo)} · 已勾选 ${sy.marcadas} 个对话`;
+  else st.textContent = sy.marcadas ? `已勾选 ${sy.marcadas} 个对话。点击“立即同步”。` : '尚未同步。请在下方勾选对话，然后点击“立即同步”。';
   $('syncBarra').classList.toggle('oculto', !sy.rodando);
   $('btSincronizar').disabled = !!sy.rodando;
   if (document.activeElement !== $('optSyncAuto')) $('optSyncAuto').checked = sy.auto;
   if (!agendaMexida) {
     $('syncModo').value = sy.modo;
     const si = $('syncIntervalo');
-    if (![...si.options].some((x) => Number(x.value) === sy.intervaloMin)) si.add(new Option(`${sy.intervaloMin} minutos`, String(sy.intervaloMin)));
+    if (![...si.options].some((x) => Number(x.value) === sy.intervaloMin)) si.add(new Option(`${sy.intervaloMin} 分钟`, String(sy.intervaloMin)));
     si.value = String(sy.intervaloMin);
     $('syncHorario').value = sy.horario;
     atualizaAgenda();
   }
-  $('syncProxima').textContent = !sy.auto ? 'Sincronização automática desligada.' : !sy.marcadas ? 'Marque pelo menos uma conversa para a sincronização automática funcionar.' : sy.proxima ? `Próxima sincronização: ${quando(Math.max(sy.proxima, Date.now()))}` : '';
+  $('syncProxima').textContent = !sy.auto ? '自动同步已关闭。' : !sy.marcadas ? '请至少勾选一个对话，自动同步才能工作。' : sy.proxima ? `下次同步：${quando(Math.max(sy.proxima, Date.now()))}` : '';
   desenharPastas(sy.pastas || []);
 }
 let pastasAssin = '';
@@ -285,30 +285,30 @@ function desenharPastas(lista) {
   if (assin === pastasAssin) return;
   pastasAssin = assin;
   const el = $('listaPastas');
-  if (!lista.length) { el.innerHTML = '<p class="vazio">Nenhuma pasta ainda. Crie uma pasta na unidade ou um canal privado no Telegram.</p>'; return; }
+  if (!lista.length) { el.innerHTML = '<p class="vazio">还没有文件夹。请在云盘中创建一个文件夹，或在 Telegram 中创建一个私有频道。</p>'; return; }
   el.innerHTML = '';
   for (const p of lista) {
     const row = document.createElement('div');
     row.className = 'conv';
     row.innerHTML = '<span class="t"></span><span class="tag"></span>';
-    row.querySelector('.t').textContent = p.path.slice(1) + (p.title && p.title !== p.path.slice(1) ? `  (canal "${p.title}")` : '');
-    row.querySelector('.tag').textContent = p.apagado ? 'canal apagado no Telegram' : p.off ? 'fora da unidade' : `${p.arquivos} arquivo(s) · sincronizada`;
+    row.querySelector('.t').textContent = p.path.slice(1) + (p.title && p.title !== p.path.slice(1) ? `  （频道“${p.title}”）` : '');
+    row.querySelector('.tag').textContent = p.apagado ? '频道已在 Telegram 中删除' : p.off ? '不在云盘中' : `${p.arquivos} 个文件 · 已同步`;
     if (p.off && !p.apagado) {
       const b = document.createElement('button');
-      b.className = 'sec'; b.textContent = 'Trazer de volta';
-      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast('Pasta de volta na unidade. Os arquivos vão aparecendo.'); };
+      b.className = 'sec'; b.textContent = '恢复';
+      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast('文件夹已恢复到云盘。文件会陆续显示。'); };
       row.appendChild(b);
     }
     el.appendChild(row);
   }
 }
-const rotulo = { salvas: 'Mensagens Salvas', canal: 'Canal', grupo: 'Grupo' };
+const rotulo = { salvas: '收藏的消息', canal: '频道', grupo: '群组' };
 function desenharConversas() {
   const lista = $('listaConv');
   const f = $('filtroConv').value.trim().toLowerCase();
   lista.innerHTML = '';
   const mostrar = conversas.filter((c) => !f || c.title.toLowerCase().includes(f));
-  if (!mostrar.length) { lista.innerHTML = '<p class="vazio">Nenhuma conversa encontrada.</p>'; return; }
+  if (!mostrar.length) { lista.innerHTML = '<p class="vazio">没有找到对话。</p>'; return; }
   for (const c of mostrar) {
     const el = document.createElement('label');
     el.className = 'conv';
@@ -316,14 +316,14 @@ function desenharConversas() {
     el.querySelector('input').checked = c.on;
     el.querySelector('input').onchange = (e) => { c.on = e.target.checked; };
     el.querySelector('.t').textContent = c.title;
-    el.querySelector('.tag').textContent = [rotulo[c.kind], c.kind !== 'salvas' && c.criador ? 'seu' : '', c.jaSincronizada ? 'sincronizada' : ''].filter(Boolean).join(' · ');
+    el.querySelector('.tag').textContent = [rotulo[c.kind], c.kind !== 'salvas' && c.criador ? '我的' : '', c.jaSincronizada ? '已同步' : ''].filter(Boolean).join(' · ');
     lista.appendChild(el);
   }
 }
 async function carregarConversas() {
-  $('listaConv').innerHTML = '<p class="vazio">Carregando suas conversas...</p>';
+  $('listaConv').innerHTML = '<p class="vazio">正在加载你的对话...</p>';
   const r = await chamar(null, 'conversas');
-  if (!r) { $('listaConv').innerHTML = '<p class="vazio">Não consegui carregar as conversas.</p>'; return; }
+  if (!r) { $('listaConv').innerHTML = '<p class="vazio">加载对话失败。</p>'; return; }
   conversas = r;
   desenharConversas();
 }
@@ -331,7 +331,7 @@ const escolha = () => (conversas || []).map(({ key, title, kind, ref, on }) => (
 $('filtroConv').addEventListener('input', () => conversas && desenharConversas());
 $('btMarcarMeus').onclick = () => { if (!conversas) return; conversas.forEach((c) => { c.on = c.kind === 'salvas' || c.criador; }); desenharConversas(); };
 $('btDesmarcar').onclick = () => { if (!conversas) return; conversas.forEach((c) => { c.on = false; }); desenharConversas(); };
-$('btSalvarConv').onclick = async () => { if (conversas && await chamar($('btSalvarConv'), 'salvarSync', { conversas: escolha() })) toast('Escolha salva.'); };
+$('btSalvarConv').onclick = async () => { if (conversas && await chamar($('btSalvarConv'), 'salvarSync', { conversas: escolha() })) toast('选择已保存。'); };
 $('optSyncAuto').onchange = () => chamar(null, 'salvarSync', { conversas: [], auto: $('optSyncAuto').checked });
 let agendaMexida = false;
 function atualizaAgenda() {
@@ -341,16 +341,16 @@ function atualizaAgenda() {
 for (const id of ['syncModo', 'syncIntervalo', 'syncHorario']) $(id).addEventListener('input', () => { agendaMexida = true; atualizaAgenda(); });
 $('btSalvarAgenda').onclick = async () => {
   const r = await chamar($('btSalvarAgenda'), 'salvarSync', { conversas: [], auto: $('optSyncAuto').checked, modo: $('syncModo').value, intervaloMin: Number($('syncIntervalo').value), horario: $('syncHorario').value });
-  if (r) { agendaMexida = false; toast($('syncModo').value === 'horario' ? `Agenda salva: todo dia às ${$('syncHorario').value}.` : 'Agenda salva.'); }
+  if (r) { agendaMexida = false; toast($('syncModo').value === 'horario' ? `定时任务已保存：每天 ${$('syncHorario').value}。` : '定时任务已保存。'); }
 };
 $('btSincronizar').onclick = async () => {
   if (conversas && !(await chamar($('btSincronizar'), 'salvarSync', { conversas: escolha() }))) return;
-  if (conversas && !conversas.some((c) => c.on)) return toast('Marque pelo menos uma conversa.', true);
-  if (await chamar($('btSincronizar'), 'sincronizar')) toast('Sincronizando... os arquivos vão aparecendo na pasta Telegram da unidade.');
+  if (conversas && !conversas.some((c) => c.on)) return toast('请至少勾选一个对话。', true);
+  if (await chamar($('btSincronizar'), 'sincronizar')) toast('正在同步... 文件会陆续出现在云盘的 Telegram 文件夹中。');
 };
 $('btBuscar').onclick = async () => {
   const r = await chamar($('btBuscar'), 'buscarMudancas');
-  if (r !== null) toast(r === true ? 'Mudanças do outro computador aplicadas.' : 'Já está tudo igual.');
+  if (r !== null) toast(r === true ? '已应用其他电脑上的改动。' : '已经是最新状态。');
 };
 
 api.aoMudarEstado(render);

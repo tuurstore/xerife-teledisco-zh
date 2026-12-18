@@ -1,23 +1,23 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xerife TeleDisco</title>
+<title>Xerife TeleDisco · 中文汉化版</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <aside class="lateral">
   <div class="marca">
     <img src="../assets/icon.png" alt="">
-    <div><b>TeleDisco</b><small>Telegram como HD</small></div>
+    <div><b>TeleDisco</b><small>Telegram 变硬盘 · 中文汉化版</small></div>
   </div>
   <nav>
-    <button class="nav ativo" data-tela="unidade">Unidade</button>
-    <button class="nav" data-tela="sync">Sincronizar</button>
-    <button class="nav" data-tela="opcoes">Opções</button>
-    <button class="nav" data-tela="registro">Registro</button>
+    <button class="nav ativo" data-tela="unidade">云盘</button>
+    <button class="nav" data-tela="sync">同步</button>
+    <button class="nav" data-tela="opcoes">选项</button>
+    <button class="nav" data-tela="registro">日志</button>
   </nav>
   <div class="usuario" id="usuario"></div>
   <footer>
@@ -27,203 +27,203 @@
 </aside>
 
 <main>
-  <!-- Login: QR Code ou telefone -->
+  <!-- 登录：二维码或手机号 -->
   <section id="telaLogin" class="tela oculto">
-    <h1>Entrar no <span class="neon">Telegram</span></h1>
-    <p class="sub">Depois do login é tudo automático: o canal privado <b>Xerife TeleDisco</b> é criado na sua conta e a unidade é montada.</p>
-    <div class="aviso beta">⚠️ <b>Versão de testes.</b> O TeleDisco ainda está sendo testado: use só com arquivos que você tem cópia em outro lugar. Nada de colocar aqui seus únicos arquivos pessoais ou importantes por enquanto.</div>
-    <p class="erro-inline oculto" id="semChave">Esta cópia do TeleDisco está incompleta (sem a chave do app). Baixe de novo pelo canal Xerife Tech.</p>
+    <h1>登录 <span class="neon">Telegram</span></h1>
+    <p class="sub">登录后一切自动完成：系统会在你的账户里创建私有频道 <b>Xerife TeleDisco</b>，然后挂载云盘。</p>
+    <div class="aviso beta">⚠️ <b>测试版本。</b> TeleDisco 仍在测试中：请只存放你在别处已有备份的文件。暂时不要把唯一的重要文件或个人文件放进来。</div>
+    <p class="erro-inline oculto" id="semChave">这份 TeleDisco 不完整（缺少应用密钥）。请从 Xerife Tech 频道重新下载。</p>
     <div class="cartao oculto" id="passoReconectando">
-      <h2>Entrando na sua conta...</h2>
-      <p class="dica" id="dicaReconectando">Usando o login salvo. Não precisa escanear de novo.</p>
+      <h2>正在登录你的账户...</h2>
+      <p class="dica" id="dicaReconectando">正在使用已保存的登录信息，无需再次扫码。</p>
       <div class="barra"><i class="anda"></i></div>
-      <div class="acoes"><button class="sec" id="btOutraConta">Entrar com outra conta</button></div>
+      <div class="acoes"><button class="sec" id="btOutraConta">使用其他账户登录</button></div>
     </div>
     <div class="abas" id="abas">
-      <button class="aba ativo" data-aba="qr">QR Code</button>
-      <button class="aba" data-aba="tel">Telefone</button>
+      <button class="aba ativo" data-aba="qr">二维码</button>
+      <button class="aba" data-aba="tel">手机号</button>
     </div>
     <div class="cartao qrcartao" id="passoQr">
-      <div class="qrbox"><img id="qrImg" alt="QR Code de login"><div id="qrCarregando" class="qrcarr">Gerando QR Code…</div></div>
+      <div class="qrbox"><img id="qrImg" alt="登录二维码"><div id="qrCarregando" class="qrcarr">正在生成二维码…</div></div>
       <ol class="passos">
-        <li>Abra o <b>Telegram</b> no celular.</li>
-        <li>Vá em <b>Configurações → Dispositivos → Conectar dispositivo</b>.</li>
-        <li>Aponte a câmera para este QR Code.</li>
+        <li>在手机上打开 <b>Telegram</b>。</li>
+        <li>进入 <b>设置 → 设备 → 连接设备</b>。</li>
+        <li>用相机扫描这个二维码。</li>
       </ol>
     </div>
     <div class="cartao oculto" id="passoTel">
-      <h2>Seu número</h2>
-      <label>Seu número do Telegram (com DDD)<input id="tel" placeholder="+55 00 00000-0000" inputmode="tel" autocomplete="off"></label>
+      <h2>你的号码</h2>
+      <label>你的 Telegram 号码（含区号）<input id="tel" placeholder="+86 138 0000 0000" inputmode="tel" autocomplete="off"></label>
       <p class="dica" id="telPrevia"></p>
-      <div class="acoes"><button class="prim" id="btCodigo">Enviar código</button></div>
+      <div class="acoes"><button class="prim" id="btCodigo">发送验证码</button></div>
     </div>
     <div class="cartao oculto" id="passoCod">
-      <h2>Código</h2>
-      <p class="dica" id="dicaCod">Digite o código que chegou no app do Telegram.</p>
-      <label>Código<input id="cod" inputmode="numeric" maxlength="8" placeholder="12345"></label>
-      <div class="acoes"><button class="prim" id="btEntrar">Entrar</button><button class="sec" id="btVoltarTel">Voltar</button></div>
+      <h2>验证码</h2>
+      <p class="dica" id="dicaCod">输入 Telegram 应用中收到的验证码。</p>
+      <label>验证码<input id="cod" inputmode="numeric" maxlength="8" placeholder="12345"></label>
+      <div class="acoes"><button class="prim" id="btEntrar">登录</button><button class="sec" id="btVoltarTel">返回</button></div>
     </div>
     <div class="cartao oculto" id="passoSenha">
-      <h2>Verificação em duas etapas</h2>
-      <p class="dica">Sua conta tem senha de duas etapas. Digite-a para concluir.</p>
-      <label>Senha da nuvem do Telegram<input id="senha" type="password" autocomplete="off"></label>
-      <div class="acoes"><button class="prim" id="btSenha">Confirmar</button></div>
+      <h2>两步验证</h2>
+      <p class="dica">你的账户启用了两步验证。请输入密码以完成登录。</p>
+      <label>Telegram 云密码<input id="senha" type="password" autocomplete="off"></label>
+      <div class="acoes"><button class="prim" id="btSenha">确认</button></div>
     </div>
   </section>
 
-  <!-- Painel -->
+  <!-- 主面板 -->
   <section id="telaUnidade" class="tela oculto">
-    <div class="aviso beta">⚠️ <b>Versão de testes.</b> O TeleDisco ainda está sendo testado: use só com arquivos que você tem cópia em outro lugar. Nada de colocar aqui seus únicos arquivos pessoais ou importantes por enquanto.</div>
+    <div class="aviso beta">⚠️ <b>测试版本。</b> TeleDisco 仍在测试中：请只存放你在别处已有备份的文件。暂时不要把唯一的重要文件或个人文件放进来。</div>
     <div class="disco" id="disco">
       <div class="disco-icone"><img src="../assets/icon.png" alt=""></div>
       <div class="disco-info">
         <h1 id="discoTitulo">TeleDisco</h1>
-        <p id="discoSub" class="sub">Desmontado</p>
+        <p id="discoSub" class="sub">未挂载</p>
         <div class="barra"><i style="width:2%"></i></div>
-        <small id="discoUso">∞ livre</small>
+        <small id="discoUso">∞ 可用</small>
       </div>
       <div class="disco-acoes">
-        <label class="letra">Letra<select id="letra"></select></label>
-        <button class="prim" id="btMontar">Montar unidade</button>
-        <button class="sec oculto" id="btAbrir">Abrir no Explorador</button>
-        <button class="sec oculto" id="btDesmontar">Desmontar</button>
+        <label class="letra">盘符<select id="letra"></select></label>
+        <button class="prim" id="btMontar">挂载云盘</button>
+        <button class="sec oculto" id="btAbrir">在资源管理器中打开</button>
+        <button class="sec oculto" id="btDesmontar">卸载</button>
       </div>
     </div>
 
     <div class="grade">
-      <div class="numero"><b id="nArq">0</b><span>arquivos</span></div>
-      <div class="numero"><b id="nPastas">0</b><span>pastas</span></div>
-      <div class="numero"><b id="nUso">0 B</b><span>no Telegram</span></div>
-      <div class="numero"><b id="nModo">—</b><span>modo</span></div>
+      <div class="numero"><b id="nArq">0</b><span>个文件</span></div>
+      <div class="numero"><b id="nPastas">0</b><span>个文件夹</span></div>
+      <div class="numero"><b id="nUso">0 B</b><span>在 Telegram 中</span></div>
+      <div class="numero"><b id="nModo">—</b><span>模式</span></div>
     </div>
 
     <div class="cartao">
-      <h2>Transferências</h2>
-      <div id="atividade" class="atividade"><p class="vazio">Nenhuma transferência agora.</p></div>
+      <h2>传输任务</h2>
+      <div id="atividade" class="atividade"><p class="vazio">当前没有传输任务。</p></div>
     </div>
     <div class="aviso oculto" id="avisoWinfsp">
-      <span>Falta o componente <b>WinFsp</b>: sem ele a unidade só aceita arquivos de até 50 MB. Ele já vem junto com o TeleDisco, é só instalar (o Windows vai pedir permissão).</span>
-      <button class="prim" id="btWinfsp">Instalar WinFsp</button>
+      <span>缺少 <b>WinFsp</b> 组件：没有它，云盘只能存放 50 MB 以下的文件。它已随 TeleDisco 一起提供，安装即可（Windows 会请求权限）。</span>
+      <button class="prim" id="btWinfsp">安装 WinFsp</button>
     </div>
   </section>
 
   <section id="telaSync" class="tela oculto">
-    <h1>Sincronizar</h1>
-    <p class="sub">Traz para a unidade os arquivos que você já tem no Telegram, organizados em pastas. Nada é reenviado nem ocupa espaço extra.</p>
+    <h1>同步</h1>
+    <p class="sub">把你已经存放在 Telegram 里的文件带到云盘，按文件夹整理。不会重新上传，也不占用额外空间。</p>
     <div class="cartao">
-      <h2>Como fica na unidade</h2>
-      <p class="dica caminho">TeleDisco\Telegram\<b>Nome da conversa</b>\Fotos · Vídeos · Músicas · Documentos · Programas · Compactados · Outros</p>
-      <p class="dica">Apagar um arquivo dessa pasta tira ele só da unidade: a mensagem original continua no Telegram. Figurinhas, GIFs, áudios de voz e vídeos redondos ficam de fora.</p>
-      <div class="sync-status" id="syncStatus">Ainda não sincronizado.</div>
+      <h2>云盘中的目录结构</h2>
+      <p class="dica caminho">TeleDisco\Telegram\<b>对话名称</b>\照片 · 视频 · 音乐 · 文档 · 程序 · 压缩包 · 其他</p>
+      <p class="dica">从这个文件夹里删除文件，只会把它从云盘移除：Telegram 里的原始消息仍然存在。贴纸、GIF、语音消息和圆形视频不包含在内。</p>
+      <div class="sync-status" id="syncStatus">尚未同步。</div>
       <div class="barra oculto" id="syncBarra"><i class="anda"></i></div>
       <div class="acoes">
-        <button class="prim" id="btSincronizar">Sincronizar agora</button>
+        <button class="prim" id="btSincronizar">立即同步</button>
       </div>
-      <h2>Agenda</h2>
-      <label class="chave"><input type="checkbox" id="optSyncAuto"> Sincronizar sozinho</label>
+      <h2>定时任务</h2>
+      <label class="chave"><input type="checkbox" id="optSyncAuto"> 自动同步</label>
       <div class="linha" id="agenda">
-        <label>Quando<select id="syncModo"><option value="intervalo">A cada intervalo</option><option value="horario">Todo dia no horário</option></select></label>
-        <label id="lblIntervalo">Intervalo<select id="syncIntervalo">
-          <option value="5">5 minutos</option><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option>
-          <option value="120">2 horas</option><option value="360">6 horas</option><option value="720">12 horas</option><option value="1440">1 vez por dia</option>
+        <label>执行方式<select id="syncModo"><option value="intervalo">按间隔</option><option value="horario">每天定时</option></select></label>
+        <label id="lblIntervalo">间隔<select id="syncIntervalo">
+          <option value="5">5 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="60">1 小时</option>
+          <option value="120">2 小时</option><option value="360">6 小时</option><option value="720">12 小时</option><option value="1440">每天一次</option>
         </select></label>
-        <label id="lblHorario" class="oculto">Horário<input type="time" id="syncHorario" value="03:00"></label>
+        <label id="lblHorario" class="oculto">时间<input type="time" id="syncHorario" value="03:00"></label>
       </div>
-      <div class="acoes"><button class="sec" id="btSalvarAgenda">Salvar agenda</button></div>
+      <div class="acoes"><button class="sec" id="btSalvarAgenda">保存定时任务</button></div>
       <p class="dica" id="syncProxima"></p>
     </div>
     <div class="cartao">
-      <h2>Pastas = canais privados</h2>
-      <p class="dica">Cada pasta que você cria na unidade (fora da pasta Telegram) vira um <b>canal privado</b> com o mesmo nome, e os arquivos dela ficam guardados lá. E cada canal privado que você criar no Telegram, até pelo celular, vira uma pasta aqui. O que você enviar no canal aparece na pasta, e o que apagar no canal some da pasta. Renomear a pasta renomeia o canal.</p>
-      <p class="dica">Apagar a pasta inteira só tira ela da unidade: o canal continua no Telegram, com tudo, e você traz de volta aqui.</p>
-      <div class="convs" id="listaPastas"><p class="vazio">Nenhuma pasta ainda. Crie uma pasta na unidade ou um canal privado no Telegram.</p></div>
+      <h2>文件夹 = 私有频道</h2>
+      <p class="dica">你在云盘里创建的每个文件夹（Telegram 文件夹之外）都会变成一个同名的<b>私有频道</b>，文件就保存在那里。反过来，你在 Telegram 里创建的每个私有频道，即使是在手机上创建的，也会变成这里的一个文件夹。频道里发送的内容会出现在文件夹中，频道里删除的内容会从文件夹消失。重命名文件夹会同时重命名频道。</p>
+      <p class="dica">删除整个文件夹只会把它从云盘移除：频道连同其中的一切仍保留在 Telegram 里，你可以再带回来。</p>
+      <div class="convs" id="listaPastas"><p class="vazio">还没有文件夹。请在云盘中创建一个文件夹，或在 Telegram 中创建一个私有频道。</p></div>
     </div>
     <div class="cartao">
-      <h2>Conversas para sincronizar</h2>
-      <p class="dica">Marque de onde trazer os arquivos (vão para a pasta Telegram). Seus canais privados não aparecem aqui porque já viram pastas.</p>
+      <h2>要同步的对话</h2>
+      <p class="dica">勾选要从中导入文件的对话（文件会进入 Telegram 文件夹）。你的私有频道不会显示在这里，因为它们已经变成了文件夹。</p>
       <div class="linha">
-        <input id="filtroConv" placeholder="Procurar conversa..." spellcheck="false">
-        <button class="sec" id="btMarcarMeus">Só os meus</button>
-        <button class="sec" id="btDesmarcar">Desmarcar todos</button>
+        <input id="filtroConv" placeholder="搜索对话..." spellcheck="false">
+        <button class="sec" id="btMarcarMeus">仅我的</button>
+        <button class="sec" id="btDesmarcar">全部取消</button>
       </div>
-      <div class="convs" id="listaConv"><p class="vazio">Abra esta aba conectado para carregar suas conversas.</p></div>
-      <div class="acoes"><button class="sec" id="btSalvarConv">Salvar escolha</button></div>
+      <div class="convs" id="listaConv"><p class="vazio">登录状态下打开此页签即可加载你的对话。</p></div>
+      <div class="acoes"><button class="sec" id="btSalvarConv">保存选择</button></div>
     </div>
     <div class="cartao">
-      <h2>Outros computadores</h2>
-      <p class="dica">Instale o TeleDisco no outro computador e entre com a <b>mesma conta</b>. A unidade aparece igual, com as mesmas pastas e arquivos. O que você muda em um computador aparece no outro em cerca de 1 minuto.</p>
-      <div class="acoes"><button class="sec" id="btBuscar">Buscar mudanças agora</button></div>
+      <h2>其他电脑</h2>
+      <p class="dica">在另一台电脑上安装 TeleDisco，并用<b>同一个账户</b>登录。云盘会完全一样，文件和文件夹都相同。一台电脑上的改动，大约 1 分钟后会显示在另一台上。</p>
+      <div class="acoes"><button class="sec" id="btBuscar">立即检查更新</button></div>
     </div>
   </section>
 
   <section id="telaOpcoes" class="tela oculto">
-    <h1>Opções</h1>
+    <h1>选项</h1>
     <div class="cartao">
-      <label class="chave"><input type="checkbox" id="optAutoMount"> Montar a unidade automaticamente ao abrir</label>
-      <label class="chave"><input type="checkbox" id="optAutoStart"> Iniciar com o Windows (minimizado na bandeja)</label>
-      <h2>Como a cópia vai para o Telegram</h2>
-      <label class="chave opcao"><input type="radio" name="modoEnvio" value="direto"><span><b>Envio direto (recomendado)</b><br><small>O arquivo vai direto para o Telegram enquanto você copia. Nada é guardado no disco C:. A janela de cópia do Windows anda no ritmo real do envio, então pode demorar mais.</small></span></label>
-      <label class="chave opcao"><input type="radio" name="modoEnvio" value="cache"><span><b>Com cache no disco</b><br><small>A cópia termina rápido e o envio continua em segundo plano. Também deixa editar arquivos direto na unidade (Word, Excel). Ocupa espaço na pasta do cache.</small></span></label>
-      <label id="lblCache" class="oculto">Tamanho máximo do cache de envio (GB)<input id="optCache" type="number" min="1" max="500"></label>
-      <h2>Cache de carregamento (ícones e miniaturas)</h2>
-      <p class="dica">Guarda só o começo de cada arquivo (o que o Windows usa para miniaturas e informações), para as pastas abrirem rápido. Escolha quanto espaço ele pode usar.</p>
-      <label>Tamanho máximo<select id="optPrevias">
-        <option value="0">Desligado (não guarda nada)</option><option value="256">256 MB</option><option value="512">512 MB</option><option value="1024">1 GB</option>
+      <label class="chave"><input type="checkbox" id="optAutoMount"> 打开程序时自动挂载云盘</label>
+      <label class="chave"><input type="checkbox" id="optAutoStart"> 随 Windows 启动（最小化到托盘）</label>
+      <h2>文件如何上传到 Telegram</h2>
+      <label class="chave opcao"><input type="radio" name="modoEnvio" value="direto"><span><b>直接上传（推荐）</b><br><small>复制时文件直接上传到 Telegram，不会存放在 C 盘。Windows 的复制进度会按实际上传速度推进，因此可能较慢。</small></span></label>
+      <label class="chave opcao"><input type="radio" name="modoEnvio" value="cache"><span><b>使用磁盘缓存</b><br><small>复制很快完成，上传在后台继续。还可以直接在云盘里编辑文件（Word、Excel）。会占用缓存文件夹的空间。</small></span></label>
+      <label id="lblCache" class="oculto">上传缓存最大容量（GB）<input id="optCache" type="number" min="1" max="500"></label>
+      <h2>加载缓存（图标和缩略图）</h2>
+      <p class="dica">只保存每个文件的开头部分（Windows 用它来显示缩略图和信息），让文件夹快速打开。选择它可以使用多少空间。</p>
+      <label>最大容量<select id="optPrevias">
+        <option value="0">关闭（不保存任何内容）</option><option value="256">256 MB</option><option value="512">512 MB</option><option value="1024">1 GB</option>
         <option value="2048">2 GB</option><option value="5120">5 GB</option><option value="10240">10 GB</option>
       </select></label>
       <p class="dica" id="infoPrevias"></p>
-      <h2>Pasta do cache</h2>
-      <p class="dica">Para não ocupar o disco C:, coloque o cache em outro disco (ex.: D:).</p>
+      <h2>缓存文件夹</h2>
+      <p class="dica">为了不占用 C 盘，请把缓存放到其他磁盘（例如 D:）。</p>
       <p class="dica caminho" id="infoPastaCache"></p>
-      <div class="acoes"><button class="sec" id="btPastaCache">Escolher outra pasta...</button><button class="sec" id="btPastaPadrao">Usar a pasta padrão</button></div>
-      <h2>Ícones e miniaturas</h2>
-      <label class="chave"><input type="checkbox" id="optMiniaturas"> Pré-carregar ícones e miniaturas de toda a unidade em segundo plano</label>
-      <p class="dica">Prepara aos poucos, sem atrapalhar, os ícones de programas e as miniaturas de fotos, vídeos, PDF, livros e documentos. O Windows guarda tudo, então as pastas já abrem com os ícones prontos — até depois de reiniciar. A pasta que você abre passa na frente.</p>
+      <div class="acoes"><button class="sec" id="btPastaCache">选择其他文件夹...</button><button class="sec" id="btPastaPadrao">使用默认文件夹</button></div>
+      <h2>图标和缩略图</h2>
+      <label class="chave"><input type="checkbox" id="optMiniaturas"> 在后台预加载整个云盘的图标和缩略图</label>
+      <p class="dica">在不影响使用的情况下逐步准备程序图标，以及照片、视频、PDF、书籍和文档的缩略图。Windows 会全部保存，因此文件夹打开时图标已经就绪——重启后依然如此。你打开的文件夹会优先处理。</p>
       <p class="dica" id="infoMiniaturas"></p>
-      <div class="acoes"><button class="prim" id="btSalvarOpc">Salvar</button><button class="sec" id="btLimparPrevias">Limpar cache de carregamento</button></div>
+      <div class="acoes"><button class="prim" id="btSalvarOpc">保存</button><button class="sec" id="btLimparPrevias">清理加载缓存</button></div>
     </div>
     <div class="cartao">
-      <h2>Criptografia dos arquivos (opcional)</h2>
-      <p class="dica">Vem desligada. Ligando, cada arquivo que você enviar é <b>cifrado aqui no seu computador</b> (AES-256) antes de ir para o Telegram. Lá fica só um arquivo embaralhado com nome aleatório: <b>ninguém consegue abrir</b>, nem o próprio Telegram, nem quem entrar na sua conta. Só abre pelo TeleDisco, com a sua conta e a sua senha de criptografia.</p>
-      <div class="aviso">Se você esquecer essa senha, os arquivos cifrados não podem ser recuperados por ninguém. E eles não abrem pelo app do Telegram no celular, só pelo TeleDisco. Os arquivos que já estão na unidade não mudam: vale para os próximos envios.</div>
+      <h2>文件加密（可选）</h2>
+      <p class="dica">默认关闭。开启后，你上传的每个文件都会<b>先在你的电脑上加密（AES-256）</b>，再上传到 Telegram。那里只存放一个随机名称的乱码文件：<b>任何人都无法打开</b>，Telegram 本身不行，登录你账户的人也不行。只有通过 TeleDisco、用你的账户和加密密码才能打开。</p>
+      <div class="aviso">如果忘记这个密码，加密文件任何人都无法恢复。而且它们不能在手机 Telegram 应用里打开，只能通过 TeleDisco。云盘中已有的文件不会改变：只对之后的上传生效。</div>
       <p class="dica" id="cifraStatus"></p>
       <div id="cifraNova" class="oculto">
         <div class="linha">
-          <label>Crie uma senha (mínimo 6 caracteres)<input type="password" id="cifraSenha1" autocomplete="new-password"></label>
-          <label>Repita a senha<input type="password" id="cifraSenha2" autocomplete="new-password"></label>
+          <label>创建密码（至少 6 个字符）<input type="password" id="cifraSenha1" autocomplete="new-password"></label>
+          <label>重复密码<input type="password" id="cifraSenha2" autocomplete="new-password"></label>
         </div>
-        <div class="acoes"><button class="prim" id="btCifraLigar">Ligar criptografia</button></div>
+        <div class="acoes"><button class="prim" id="btCifraLigar">开启加密</button></div>
       </div>
       <div id="cifraDesbloq" class="oculto">
-        <div class="linha"><label>Senha de criptografia<input type="password" id="cifraSenhaDesbloq" autocomplete="off"></label></div>
-        <div class="acoes"><button class="prim" id="btCifraDesbloq">Desbloquear neste computador</button></div>
+        <div class="linha"><label>加密密码<input type="password" id="cifraSenhaDesbloq" autocomplete="off"></label></div>
+        <div class="acoes"><button class="prim" id="btCifraDesbloq">在本机解锁</button></div>
       </div>
       <div id="cifraAtiva" class="oculto">
-        <label class="chave"><input type="checkbox" id="optCifrar"> Cifrar os próximos arquivos enviados</label>
+        <label class="chave"><input type="checkbox" id="optCifrar"> 加密之后上传的文件</label>
         <details>
-          <summary>Trocar a senha</summary>
+          <summary>修改密码</summary>
           <div class="linha">
-            <label>Senha atual<input type="password" id="cifraAtual" autocomplete="off"></label>
-            <label>Nova senha<input type="password" id="cifraNova1" autocomplete="new-password"></label>
-            <label>Repita a nova<input type="password" id="cifraNova2" autocomplete="new-password"></label>
+            <label>当前密码<input type="password" id="cifraAtual" autocomplete="off"></label>
+            <label>新密码<input type="password" id="cifraNova1" autocomplete="new-password"></label>
+            <label>重复新密码<input type="password" id="cifraNova2" autocomplete="new-password"></label>
           </div>
-          <div class="acoes"><button class="sec" id="btCifraTrocar">Trocar senha</button></div>
+          <div class="acoes"><button class="sec" id="btCifraTrocar">修改密码</button></div>
         </details>
       </div>
     </div>
     <div class="cartao">
-      <h2>Conta e dados</h2>
-      <p class="dica">Os arquivos ficam no canal privado <b id="nomeCanal">Xerife TeleDisco</b>. O índice (nomes e pastas) é salvo também no canal, fixado.</p>
+      <h2>账户与数据</h2>
+      <p class="dica">文件存放在私有频道 <b id="nomeCanal">Xerife TeleDisco</b> 中。索引（名称和文件夹结构）也保存在该频道，并已置顶。</p>
       <div class="acoes">
-        <button class="sec" id="btBackup">Salvar índice no Telegram agora</button>
-        <button class="sec" id="btDados">Abrir pasta de dados</button>
-        <button class="perigo" id="btSair">Sair da conta</button>
+        <button class="sec" id="btBackup">立即把索引保存到 Telegram</button>
+        <button class="sec" id="btDados">打开数据文件夹</button>
+        <button class="perigo" id="btSair">退出登录</button>
       </div>
     </div>
   </section>
 
   <section id="telaRegistro" class="tela oculto">
-    <h1>Registro</h1>
+    <h1>日志</h1>
     <pre id="log" class="log"></pre>
   </section>
 

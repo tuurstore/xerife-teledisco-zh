@@ -1,6 +1,6 @@
 'use strict';
-// Índice da unidade: árvore de pastas/arquivos -> mensagens do Telegram.
-// Guardado em JSON local e com backup no próprio canal (ver telegram.js).
+// 云盘索引：文件夹/文件树 -> Telegram 消息。
+// 保存为本地 JSON，并在频道中备份（见 telegram.js）。
 const fs = require('fs');
 const path = require('path');
 
@@ -14,7 +14,7 @@ function norm(p) {
   }
   return '/' + parts.join('/');
 }
-const keyOf = (p) => norm(p).toLowerCase(); // Windows: nomes sem diferenciar maiúsculas
+const keyOf = (p) => norm(p).toLowerCase(); // Windows：文件名不区分大小写
 const parentOf = (p) => { const n = norm(p); const i = n.lastIndexOf('/'); return i <= 0 ? '/' : n.slice(0, i); };
 const baseOf = (p) => { const n = norm(p); return n.slice(n.lastIndexOf('/') + 1); };
 /** Identifica a mensagem de uma parte: "tdc:12" (canal principal), "c123:45" (canal), "self:9" (Mensagens Salvas)... */
@@ -112,21 +112,21 @@ class IndexStore {
 
   mkdir(p) {
     const n = norm(p);
-    if (this.get(n)) throw Object.assign(new Error('Já existe'), { code: 'EEXIST' });
+    if (this.get(n)) throw Object.assign(new Error('已存在'), { code: 'EEXIST' });
     const parent = this.get(parentOf(n));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Pasta pai não existe'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('父文件夹不存在'), { code: 'ENOENT' });
     const node = this.mkdirp(n, true);
     this.changed();
     return node;
   }
 
-  /** Grava/atualiza arquivo. Retorna as partes antigas (para apagar no Telegram se ficarem órfãs). */
+  /** 写入/更新文件。返回旧分片（若无人引用则在 Telegram 中删除）。 */
   putFile(p, { size, parts, mtime }) {
     const n = norm(p);
     const parent = this.get(parentOf(n));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Pasta pai não existe'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('父文件夹不存在'), { code: 'ENOENT' });
     const old = this.get(n);
-    if (old && old.type === 'dir') throw Object.assign(new Error('É uma pasta'), { code: 'EISDIR' });
+    if (old && old.type === 'dir') throw Object.assign(new Error('这是一个文件夹'), { code: 'EISDIR' });
     const now = Date.now();
     const node = { path: old ? old.path : n, type: 'file', size, parts, mtime: mtime || now, ctime: old ? old.ctime : now };
     if (old) this.nodes.set(keyOf(n), node); else this._insert(node);
@@ -137,9 +137,9 @@ class IndexStore {
   /** Remove arquivo ou pasta (recursivo). Retorna todas as partes removidas. */
   remove(p) {
     const k = keyOf(p);
-    if (k === '/') throw Object.assign(new Error('Não pode apagar a raiz'), { code: 'EPERM' });
+    if (k === '/') throw Object.assign(new Error('不能删除根目录'), { code: 'EPERM' });
     const node = this.nodes.get(k);
-    if (!node) throw Object.assign(new Error('Não encontrado'), { code: 'ENOENT' });
+    if (!node) throw Object.assign(new Error('未找到'), { code: 'ENOENT' });
     const removed = [];
     const walk = (key) => {
       const nd = this.nodes.get(key);
@@ -155,24 +155,24 @@ class IndexStore {
     return removed;
   }
 
-  /** Move/renomeia. Só mexe no índice: nada é reenviado ao Telegram. */
+  /** 移动/重命名。仅修改索引：不会向 Telegram 重新上传。 */
   move(from, to, overwrite) {
     const src = this.get(from);
-    if (!src) throw Object.assign(new Error('Origem não existe'), { code: 'ENOENT' });
+    if (!src) throw Object.assign(new Error('源不存在'), { code: 'ENOENT' });
     const dst = norm(to);
     if (keyOf(dst) === keyOf(from) && src.path === dst) return [];
     if ((keyOf(dst) + '/').startsWith(keyOf(from) + '/') && keyOf(dst) !== keyOf(from)) {
-      throw Object.assign(new Error('Não pode mover para dentro de si mesmo'), { code: 'EINVAL' });
+      throw Object.assign(new Error('不能移动到自身内部'), { code: 'EINVAL' });
     }
     const parent = this.get(parentOf(dst));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Pasta destino não existe'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('目标文件夹不存在'), { code: 'ENOENT' });
     let removed = [];
     const existing = this.get(dst);
     if (existing && keyOf(dst) !== keyOf(from)) {
       if (!overwrite) throw Object.assign(new Error('Destino existe'), { code: 'EEXIST' });
       removed = this.remove(dst);
     }
-    // coleta subárvore
+    // 收集子树
     const items = [];
     const walk = (key) => {
       const nd = this.nodes.get(key);
@@ -182,7 +182,7 @@ class IndexStore {
     const srcKey = keyOf(from);
     walk(srcKey);
     const srcPath = src.path;
-    // remove da árvore
+    // 从树中移除
     for (const nd of items) { this.nodes.delete(keyOf(nd.path)); this.children.delete(keyOf(nd.path)); }
     this.children.get(keyOf(parentOf(srcPath)))?.delete(srcKey);
     // reinsere com novo caminho (pais antes dos filhos)
@@ -196,7 +196,7 @@ class IndexStore {
 
   copy(from, to, overwrite) {
     const src = this.get(from);
-    if (!src) throw Object.assign(new Error('Origem não existe'), { code: 'ENOENT' });
+    if (!src) throw Object.assign(new Error('源不存在'), { code: 'ENOENT' });
     const dst = norm(to);
     let removed = [];
     if (this.get(dst)) {
@@ -214,13 +214,13 @@ class IndexStore {
     for (const nd of items) {
       const copy = JSON.parse(JSON.stringify(nd));
       copy.path = dst + nd.path.slice(srcPath.length);
-      this._insert(copy); // cópia compartilha as mesmas mensagens (sem reenviar)
+      this._insert(copy); // 副本共享相同的消息（不重新上传）
     }
     this.changed();
     return removed;
   }
 
-  /** Mensagens ainda usadas por algum arquivo (cópias compartilham mensagens). Conjunto de tagParte. */
+  /** 仍被某文件使用的消息（副本共享消息）。tagParte 的集合。 */
   usedTags() {
     const s = new Set();
     for (const n of this.nodes.values()) if (n.type === 'file') for (const pt of n.parts || []) s.add(tagParte(pt));

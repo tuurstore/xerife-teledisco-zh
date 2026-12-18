@@ -11,7 +11,7 @@ const YT_URL = 'https://www.youtube.com/@xerifetech';
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
-// Versão portátil: guarda tudo ao lado do .exe
+// 便携版：所有数据保存在 .exe 同目录
 const portableDir = process.env.PORTABLE_EXECUTABLE_DIR;
 const dataDir = portableDir ? path.join(portableDir, 'TeleDisco-dados') : path.join(app.getPath('userData'), 'dados');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -21,13 +21,13 @@ const iconPath = path.join(__dirname, 'assets', 'icon.ico');
 const winfspMsi = app.isPackaged ? path.join(process.resourcesPath, 'vendor', 'winfsp.msi') : path.join(__dirname, 'vendor', 'winfsp.msi');
 
 // ---------- Config com segredos cifrados (safeStorage / DPAPI do Windows) ----------
-// Login salvo à prova de falhas:
-//  - segredos cifrados pelo Windows (DPAPI, só este usuário deste PC abre);
-//  - se o DPAPI não estiver disponível, cifra com uma chave local (AES-256-GCM) em vez de texto puro;
-//  - se a decifragem falhar uma vez, o valor original é mantido no arquivo (o login não se perde);
-//  - cópia de segurança (config.json.bak) usada se o config.json corromper (ex.: queda de energia).
+// 登录信息持久化，防损坏：
+//  - 密钥由 Windows 加密（DPAPI，仅本机当前用户可解）；
+//  - 若 DPAPI 不可用，改用本地密钥加密（AES-256-GCM），不存明文；
+//  - 若解密失败一次，原值保留在文件中（登录信息不丢失）；
+//  - 备用副本（config.json.bak）：config.json 损坏时启用（如断电）。
 const SECRET_KEYS = ['apiHash', 'session', 'chaveCifra'];
-const naoLidos = {}; // segredos que não consegui decifrar: preservados como estavam
+const naoLidos = {}; // 无法解密的密钥：原样保留
 // Registro em arquivo (dados\registro.log) — ajuda a entender problemas sem precisar de console.
 const arqRegistro = path.join(dataDir, 'registro.log');
 function registrar(line) {
@@ -63,8 +63,8 @@ function decifrarSegredo(enc) {
 
 function lerArquivoConfig() {
   for (const f of [configFile, configFile + '.bak']) {
-    try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (f !== configFile) registrar('config.json ilegível: usando a cópia de segurança'); return j; }
-    catch (e) { if (e.code !== 'ENOENT') registrar(`${path.basename(f)} ilegível: ${e.message}`); }
+    try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (f !== configFile) registrar('config.json 无法读取：改用备用副本'); return j; }
+    catch (e) { if (e.code !== 'ENOENT') registrar(`${path.basename(f)} 无法读取：${e.message}`); }
   }
   return {};
 }
@@ -76,9 +76,9 @@ function loadConfig() {
   for (const k of SECRET_KEYS) {
     if (raw[k + 'Enc']) {
       try { cfg[k] = decifrarSegredo(raw[k + 'Enc']); registrar(`${k}: lido (${cfg[k].length})`); }
-      catch (e) { cfg[k] = ''; naoLidos[k] = raw[k + 'Enc']; registrar(`${k}: NÃO consegui decifrar (mantido no arquivo): ${e.message}`); }
+      catch (e) { cfg[k] = ''; naoLidos[k] = raw[k + 'Enc']; registrar(`${k}：无法解密（已保留在文件中）：${e.message}`); }
       delete cfg[k + 'Enc'];
-    } else if (raw[k]) registrar(`${k}: em texto (será cifrado)`);
+    } else if (raw[k]) registrar(`${k}：明文（将被加密）`);
   }
   return cfg;
 }
@@ -86,7 +86,7 @@ function saveConfig(cfg) {
   const out = { ...cfg };
   for (const k of SECRET_KEYS) {
     if (out[k]) { out[k + 'Enc'] = cifrarSegredo(out[k]); delete naoLidos[k]; }
-    else if (naoLidos[k]) out[k + 'Enc'] = naoLidos[k]; // não apaga o que não consegui ler
+    else if (naoLidos[k]) out[k + 'Enc'] = naoLidos[k]; // 不删除无法读取的内容
     delete out[k];
   }
   const txt = JSON.stringify(out, null, 2);
@@ -154,14 +154,14 @@ function instalarWinfsp() {
   if (winfspInstalled()) return Promise.resolve(true);
   if (!fs.existsSync(winfspMsi)) return Promise.resolve(false);
   if (instalandoWinfsp) return instalandoWinfsp;
-  engine.log('Instalando o WinFsp (componente da unidade). Confirme a permissão do Windows...');
+  engine.log('正在安装 WinFsp（云盘组件）。请确认 Windows 的权限提示...');
   instalandoWinfsp = new Promise((resolve) => {
     const p = spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'msiexec.exe'), ['/i', winfspMsi, '/passive', '/norestart'], { windowsHide: false });
     p.on('error', () => resolve(-1));
     p.on('exit', (code) => resolve(code));
   }).then((code) => {
     const ok = winfspInstalled();
-    engine.log(ok ? 'WinFsp instalado: unidade sem limite de tamanho.' : `O WinFsp não foi instalado (código ${code}). A unidade vai funcionar no modo limitado.`);
+    engine.log(ok ? 'WinFsp 已安装：云盘无文件大小限制。' : `WinFsp 安装失败（代码 ${code}）。云盘将以受限模式运行。`);
     instalandoWinfsp = null;
     engine._emit();
     return ok;
@@ -171,7 +171,7 @@ function instalarWinfsp() {
 
 async function doMount(letter) {
   if (engine.mounter.letter) return engine.state();
-  // primeira montagem sem WinFsp: instala sozinho (uma vez; depois só pelo botão)
+  // 首次挂载且无 WinFsp：自动安装一次（之后仅通过按钮）
   if (!winfspInstalled() && !config.winfspPerguntado) {
     config.winfspPerguntado = true; saveConfig(config);
     await instalarWinfsp();
@@ -183,7 +183,7 @@ async function doMount(letter) {
 async function quitApp() {
   const busy = engine && engine.server && [...engine.server.active.values()].some((a) => a.type === 'enviando' || a.type === 'recebendo');
   if (busy) {
-    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Esperar', 'Sair mesmo assim'], defaultId: 0, cancelId: 0, title: 'Envio em andamento', message: 'Há arquivos sendo enviados ao Telegram agora. Se sair, essas cópias são interrompidas e o Windows avisa que não terminaram: é só copiar de novo depois.' });
+    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['等待', '仍然退出'], defaultId: 0, cancelId: 0, title: '正在上传', message: '当前有文件正在上传到 Telegram。如果退出，这些复制会被中断，Windows 会提示未完成：之后重新复制即可。' });
     if (r.response === 0) return;
   }
   quitting = true;
@@ -200,7 +200,7 @@ app.whenReady().then(async () => {
     log: (line) => { console.log(line); registrar(line); },
     onState: (s) => { send('estado', s); updateTray(s); },
   });
-  // depois de qualquer login (QR, telefone ou reconexão) monta a unidade sozinho
+  // 任何登录方式（二维码、手机号或自动重连）之后都自动挂载云盘
   engine.onLoggedIn = () => { if (config.autoMount !== false) doMount().then(() => engine.refreshLetters()).catch(() => {}); };
   createWindow();
   tray = new Tray(nativeImage.createFromPath(iconPath));
@@ -211,14 +211,14 @@ app.whenReady().then(async () => {
   // reconecta sozinho e monta se estava configurado
   try {
     await engine.resume();
-  } catch (e) { engine.log('Não reconectou:', e.message); }
+  } catch (e) { engine.log('自动重连失败：', e.message); }
   engine.refreshLetters();
 });
 
 app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
 app.on('before-quit', (e) => { if (!quitting) { e.preventDefault(); quitApp(); } });
 
-// ---------- IPC (só invoke; o renderer não tem Node) ----------
+// ---------- IPC（仅 invoke；渲染进程无 Node） ----------
 const wrap = (fn) => async (_e, ...args) => {
   try { return { ok: true, data: await fn(...args) }; }
   catch (e) { const m = traduz(e); if (engine) engine.log('Erro:', m); return { ok: false, error: m }; }
@@ -226,13 +226,13 @@ const wrap = (fn) => async (_e, ...args) => {
 function traduz(e) {
   const m = e.errorMessage || e.message || String(e);
   const map = {
-    PHONE_NUMBER_INVALID: 'Número de telefone inválido. Digite com DDD, ex.: +55 00 00000-0000',
-    PHONE_CODE_INVALID: 'Código incorreto.',
-    PHONE_CODE_EXPIRED: 'Código expirou. Peça outro.',
-    PASSWORD_HASH_INVALID: 'Senha de verificação em duas etapas incorreta.',
-    API_ID_INVALID: 'Esta cópia do TeleDisco está com a chave do app inválida. Baixe a versão mais nova.',
+    PHONE_NUMBER_INVALID: '电话号码无效。请带区号输入，例如：+86 138 0000 0000',
+    PHONE_CODE_INVALID: '验证码错误。',
+    PHONE_CODE_EXPIRED: '验证码已过期，请重新获取。',
+    PASSWORD_HASH_INVALID: '两步验证密码错误。',
+    API_ID_INVALID: '此 TeleDisco 副本的应用密钥无效，请下载最新版本。',
     FLOOD_WAIT: 'Muitas tentativas. Aguarde alguns minutos.',
-    PHONE_NUMBER_BANNED: 'Esse número está banido pelo Telegram.',
+    PHONE_NUMBER_BANNED: '该号码已被 Telegram 封禁。',
   };
   for (const k of Object.keys(map)) if (m.includes(k)) return map[k];
   return m;
@@ -250,7 +250,7 @@ ipcMain.handle('montar', wrap((letter) => doMount(letter)));
 ipcMain.handle('desmontar', wrap(() => engine.unmount()));
 ipcMain.handle('instalarWinfsp', wrap(async () => {
   const ok = await instalarWinfsp();
-  if (!ok) throw new Error('O WinFsp não foi instalado. Tente de novo e clique em "Sim" quando o Windows pedir permissão.');
+  if (!ok) throw new Error('WinFsp 未安装。请重试，并在 Windows 请求权限时点击“是”。');
   // estava no modo limitado: remonta no modo completo
   if (engine.mounter.letter && engine.mounter.mode !== 'rclone') { const L = engine.mounter.letter; await engine.unmount(); await doMount(L); }
   return true;
@@ -298,7 +298,7 @@ ipcMain.handle('escolherPastaCache', wrap(async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Pasta do cache do TeleDisco', properties: ['openDirectory', 'createDirectory'], defaultPath: engine._pastaCache() });
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
-  if (engine.mounter.letter && p.toUpperCase().startsWith(engine.mounter.letter + ':')) throw new Error('O cache não pode ficar dentro da própria unidade do TeleDisco.');
+  if (engine.mounter.letter && p.toUpperCase().startsWith(engine.mounter.letter + ':')) throw new Error('缓存不能放在 TeleDisco 云盘内部。');
   return path.join(p, 'TeleDisco-cache');
 }));
 ipcMain.handle('cifraLigar', wrap((senha) => engine.ligarCifra(senha)));

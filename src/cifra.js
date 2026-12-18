@@ -1,10 +1,10 @@
 'use strict';
-// Criptografia opcional dos arquivos (Opções > Criptografia).
-// - Cada arquivo é cifrado com AES-256-CTR antes de sair do PC (o Telegram só recebe bytes embaralhados).
-//   CTR permite ler qualquer trecho do arquivo (vídeo pulando, miniaturas) sem baixar tudo.
-// - A chave-mestra é aleatória. No índice (salvo no canal) vai só ela "embrulhada" com a senha da pessoa
-//   (scrypt + AES-256-GCM): sem a senha ninguém abre. Trocar a senha só reembrulha a chave.
-// - Neste PC a chave-mestra fica guardada cifrada pelo Windows (DPAPI), para não pedir a senha toda vez.
+// 文件可选加密（选项 > 加密）。
+// - 每个文件在离开本机前用 AES-256-CTR 加密（Telegram 只收到乱码字节）。
+//   CTR 模式可读取文件任意片段（视频拖进度、缩略图），无需下载整个文件。
+// - 主密钥是随机的。索引（保存在频道中）里只存用它经用户密码"封装"后的结果
+//   （scrypt + AES-256-GCM）：没有密码谁都打不开。改密码只需重新封装密钥。
+// - 本机主密钥由 Windows 加密保存（DPAPI），无需每次都输入密码。
 const crypto = require('crypto');
 
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -13,10 +13,10 @@ function derivar(senha, sal) {
   return crypto.scryptSync(String(senha).normalize('NFC'), sal, 32, SCRYPT);
 }
 
-/** Impressão digital curta da chave (não revela a chave): saber se a chave guardada é a da conta. */
+/** 密钥短指纹（不泄露密钥本身）：用于判断保存的密钥是否属于此账户。 */
 const idChave = (k) => crypto.createHash('sha256').update(Buffer.concat([Buffer.from('teledisco-id'), k])).digest('hex').slice(0, 16);
 
-/** Cria a chave-mestra e o pacote que vai no índice. */
+/** 创建主密钥及写入索引的数据包。 */
 function criarCofre(senha) {
   const chave = crypto.randomBytes(32);
   return { chave, cofre: embrulhar(chave, senha) };
@@ -39,13 +39,13 @@ function abrirCofre(cofre, senha) {
   } catch { throw Object.assign(new Error('Senha de criptografia incorreta.'), { code: 'SENHA' }); }
 }
 
-/** Contador do CTR no byte 'offset' (múltiplo de 16 ou não). */
+/** 字节 'offset' 处的 CTR 计数器（是否为 16 的倍数均可）。 */
 function contador(iv, offset) {
   const n = (BigInt('0x' + iv.toString('hex')) + BigInt(Math.floor(offset / 16))) % (1n << 128n);
   return Buffer.from(n.toString(16).padStart(32, '0'), 'hex');
 }
 
-/** Cifra/decifra (é a mesma operação no CTR) um trecho que começa no byte 'offset' do arquivo. */
+/** 加密/解密（CTR 下是同一操作）从文件 'offset' 字节开始的片段。 */
 function aplicarCTR(chave, ivB64, offset, buf) {
   const iv = Buffer.from(ivB64, 'base64');
   const d = crypto.createDecipheriv('aes-256-ctr', chave, contador(iv, offset));

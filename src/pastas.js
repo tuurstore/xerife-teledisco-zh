@@ -1,18 +1,18 @@
 'use strict';
 // Pastas = canais privados.
 //  - Cada pasta criada na raiz da unidade (menos \Telegram) ganha um canal privado com o mesmo nome;
-//    os arquivos dessa pasta (e subpastas) vão para esse canal.
+//    该文件夹（及子文件夹）中的文件会进入此频道。
 //  - Cada canal privado seu (inclusive criado pelo celular) vira uma pasta na unidade; o que for
 //    enviado no canal aparece na pasta, e o que for apagado no canal some da pasta.
 //  - Renomear a pasta renomeia o canal (e vice-versa).
-//  - Apagar a pasta inteira só tira ela da unidade: o canal e os arquivos continuam no Telegram
-//    (proteção contra perda). Dá para trazer de volta na aba Sincronizar.
-// Tudo fica no índice (meta.pastas), então os outros computadores recebem junto.
+//  - 删除整个文件夹只会将其从云盘移除：频道和文件仍保留在 Telegram 中
+//    （防丢失保护）。可在“同步”页签中恢复。
+// 所有信息都在索引中（meta.pastas），因此其他电脑也会同步收到。
 const path = require('path');
 const { keyOf, parentOf, baseOf, norm } = require('./index-store');
 const { nomeSeguro, chaveDaParte, PASTA_RAIZ } = require('./sync');
 
-const ESPERA_LEGENDA = 10 * 60 * 1000; // arquivos enviados pela unidade de outro PC: espera o índice dele chegar
+const ESPERA_LEGENDA = 10 * 60 * 1000; // 其他电脑通过云盘上传的文件：等待其索引到达
 const tag = (pt) => chaveDaParte(pt) || 'tdc:' + pt.msgId;
 
 class Pastas {
@@ -30,7 +30,7 @@ class Pastas {
 
   mapa() { const m = this.index.meta; if (!m.pastas || typeof m.pastas !== 'object') m.pastas = {}; return m.pastas; }
 
-  /** Pasta da raiz que contém p ("/Fotos/2024/a.jpg" -> "/Fotos"); null para a raiz e para \Telegram. */
+  /** 包含 p 的根级文件夹（"/照片/2024/a.jpg" -> "/照片"）；根目录和 \Telegram 返回 null。 */
   topo(p) {
     const n = norm(p);
     const seg = n.split('/')[1];
@@ -89,7 +89,7 @@ class Pastas {
         e.path = paraTop; e.title = baseOf(paraTop); e.at = Date.now();
         this.mapa()[keyOf(paraTop)] = e;
         this.index.changed();
-        if (!e.off) this.tg.renomearCanal(e.ref, e.title).then(() => this.log(`Canal renomeado para "${e.title}".`)).catch((x) => this.log('Não consegui renomear o canal:', x.errorMessage || x.message));
+        if (!e.off) this.tg.renomearCanal(e.ref, e.title).then(() => this.log(`频道已重命名为“${e.title}”。`)).catch((x) => this.log('无法重命名频道：', x.errorMessage || x.message));
         return;
       }
       // a pasta deixou de ser da raiz: o canal fica guardado (desligado)
@@ -98,14 +98,14 @@ class Pastas {
     if (paraTop) { this.pendentes.add(paraTop); this._agendar(); }
   }
 
-  /** Antes de apagar p. Retorna true se as mensagens NÃO devem ser apagadas (pasta-canal inteira). */
+  /** 删除 p 之前调用。若消息不应删除（整个文件夹频道）则返回 true。 */
   antesDeApagar(p) {
     const top = this.topo(p);
     const e = this.entrada(top);
     if (!e || norm(p) !== top || e.off) return false;
     e.off = true; e.at = Date.now();
     this.index.changed();
-    this.log(`Pasta "${baseOf(top)}" tirada da unidade. O canal "${e.title}" e os arquivos continuam no Telegram (dá para trazer de volta na aba Sincronizar).`);
+    this.log(`文件夹“${baseOf(top)}”已从云盘移除。频道“${e.title}”和文件仍保留在 Telegram 中（可在“同步”页签恢复）。`);
     return true;
   }
 
@@ -127,7 +127,7 @@ class Pastas {
     }
   }
 
-  /** Arquivos da pasta que estão em outro canal são encaminhados para o canal da pasta (sem reenviar). */
+  /** 文件夹中位于其他频道的文件会被转发到该文件夹的频道（不重新上传）。 */
   async realocar(top, ref) {
     const grupos = new Map(); // origem -> [{node, i}]
     const walk = (k) => {
@@ -151,7 +151,7 @@ class Pastas {
         const lote = itens.slice(a, a + 100);
         let novos;
         try { novos = await this.tg.encaminhar(de, lote.map((x) => x.n.parts[x.i].msgId), ref); }
-        catch (x) { this.log('Não consegui levar arquivos para o canal da pasta:', x.errorMessage || x.message); continue; }
+        catch (x) { this.log('无法将文件移入文件夹频道：', x.errorMessage || x.message); continue; }
         const antigos = [];
         lote.forEach((x, j) => {
           if (!novos[j]) return;
@@ -183,14 +183,14 @@ class Pastas {
           this.index.move(e.path, novo);
           delete this.mapa()[keyOf(e.path)];
           this.mapa()[keyOf(novo)] = e;
-          this.log(`Canal renomeado no Telegram: pasta ${e.path} agora é ${novo}.`);
+          this.log(`Telegram 中频道已重命名：文件夹 ${e.path} 现在为 ${novo}。`);
           e.path = novo;
         }
         e.title = c.title; e.at = Date.now();
         this.index.changed();
         continue;
       }
-      if (chats['c' + c.id] && chats['c' + c.id].on) continue; // já vem pela aba Sincronizar (\Telegram)
+      if (chats['c' + c.id] && chats['c' + c.id].on) continue; // 已由“同步”页签导入（\Telegram）
       let p = '/' + nomeSeguro(c.title, 'Canal');
       const existente = this.index.get(p);
       if (existente && existente.type !== 'dir') continue;
@@ -227,9 +227,9 @@ class Pastas {
         if (!info || conhecidas.has(ck + ':' + msg.id)) continue;
         const legenda = String(msg.message || '');
         let destino = `${e.path}/${nomeSeguro(info.name, 'arquivo_' + msg.id)}`;
-        if (legenda.startsWith('🔒 ')) continue; // arquivo cifrado enviado pela unidade: só o índice sabe o nome
+        if (legenda.startsWith('🔒 ')) continue; // 通过云盘上传的加密文件：只有索引知道真实文件名
         if (legenda.startsWith('📁 ')) {
-          // enviado pela unidade (talvez em outro PC): espera o índice de lá; depois recupera no caminho original
+          // 通过云盘上传的文件（可能来自其他电脑）：等待其索引；之后按原路径恢复
           if (/\(parte \d+(\/\d+)?\)$/.test(legenda)) continue;
           if (Date.now() - msg.date * 1000 < ESPERA_LEGENDA) { menorAdiado = Math.min(menorAdiado, msg.id); continue; }
           const orig = norm(legenda.slice(2).trim());
@@ -280,17 +280,17 @@ class Pastas {
         const restos = this.index.remove(p);
         await this.e.apagarOrfas(restos.filter((pt) => !(pt.chat && String(pt.chat.id) === String(e.ref.id))));
       }
-      if (sumiram.size) this.log(`Canal "${e.title}": ${sumiram.size} arquivo(s) apagado(s) no Telegram saíram da pasta.`);
+      if (sumiram.size) this.log(`频道“${e.title}”：${sumiram.size} 个在 Telegram 中删除的文件已从文件夹移除。`);
     }
   }
 
   /** Traz de volta uma pasta que foi tirada da unidade. */
   reativar(chave) {
     const e = this.mapa()[chave];
-    if (!e) throw new Error('Pasta não encontrada.');
+    if (!e) throw new Error('文件夹未找到。');
     if (e.apagado) throw new Error('Esse canal foi apagado no Telegram.');
     let p = e.path;
-    if (this.index.get(p) && this.entrada(p) !== e) throw new Error(`Já existe outra pasta ${p}. Renomeie ela primeiro.`);
+    if (this.index.get(p) && this.entrada(p) !== e) throw new Error(`已存在另一个文件夹 ${p}。请先重命名它。`);
     e.off = false; e.lastId = 0; e.at = Date.now();
     this.index.mkdirp(p, true);
     this.index.changed();

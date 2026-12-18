@@ -1,6 +1,6 @@
 'use strict';
 // Monta o servidor WebDAV local como letra de unidade.
-// Modo principal: rclone + WinFsp (rápido, com cache, sem limite de tamanho).
+// 主模式：rclone + WinFsp（快速、带缓存、无大小限制）。
 // Modo reserva: cliente WebDAV nativo do Windows (net use) — limite de 50 MB por arquivo.
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
@@ -15,7 +15,7 @@ function winfspInstalled() {
 }
 
 // IMPORTANTE: nunca usar fs.*Sync em letras de unidade — este mesmo processo serve
-// os arquivos da unidade montada e uma chamada síncrona trava tudo (deadlock).
+// 已挂载云盘的文件，同步调用会导致死锁。
 const driveExists = (L) => new Promise((resolve) => {
   let done = false;
   const finish = (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
@@ -33,9 +33,9 @@ async function freeLetters(skip) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * O rclone cria uma pasta de cache por montagem (o endereço muda a cada vez), e as antigas nunca eram
- * reaproveitadas: em versões anteriores isso enchia o disco C:. Apaga as pastas antigas que não têm
- * nenhum envio pendente ("Dirty"). Devolve {apagados, bytes, mantidas}.
+ * rclone 每次挂载都会创建一个缓存文件夹（地址每次都变），旧文件夹从不复用，
+ * 旧版本因此把 C 盘塞满。这里删除没有待处理上传的旧文件夹，
+ * 即无待上传任务（"Dirty"）的文件夹。返回 {apagados, bytes, mantidas}。
  */
 async function limparCacheAntigo(cacheDir, manter) {
   const fsp = fs.promises;
@@ -81,9 +81,9 @@ class Mounter {
 
   async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
     letter = String(letter || 'T').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 1) || 'T';
-    if (await driveExists(letter)) throw new Error(`A letra ${letter}: já está em uso. Escolha outra.`);
+    if (await driveExists(letter)) throw new Error(`盘符 ${letter}: 已被占用，请选择其他盘符。`);
     if (this.hasRclone() && winfspInstalled()) return this._mountRclone({ letter, port, token, label, cacheSizeGB, comCache });
-    if (!winfspInstalled()) this.log('WinFsp não encontrado — usando modo nativo do Windows (limite de 50 MB por arquivo).');
+    if (!winfspInstalled()) this.log('未找到 WinFsp — 使用 Windows 原生模式（单文件上限 50 MB）。');
     return this._mountNetUse({ letter, port });
   }
 
@@ -94,12 +94,12 @@ class Mounter {
       `--webdav-url=http://127.0.0.1:${port}/`,
       `--webdav-bearer-token=${token}`,
       '--webdav-vendor=other',
-      // Padrão: envio direto (cache desligado). A cópia do Windows vai direto para o Telegram, sem gravar
-      // nada no disco local. "Com cache" (opção) guarda cópias no disco e permite editar arquivos na unidade.
+      // 默认：直接上传（关闭缓存）。Windows 的复制直接写入 Telegram，不在本地磁盘写入
+      // 任何内容。"使用磁盘缓存"（选项）会在磁盘保存副本并允许直接编辑云盘中的文件。
       ...(comCache ? ['--vfs-cache-mode=full', `--vfs-cache-max-size=${cacheSizeGB || 10}G`, '--vfs-cache-max-age=168h', '--vfs-write-back=3s'] : ['--vfs-cache-mode=off']),
       '--vfs-read-chunk-size=16M',
       '--vfs-read-chunk-size-limit=256M',
-      '--buffer-size=1M', // ícones/miniaturas leem pouco: não puxar 16 MB adiantados de cada arquivo
+      '--buffer-size=1M', // 图标/缩略图读取量小：不要为每个文件预取 16 MB
       '--dir-cache-time=10s',
       '--poll-interval=0',
       '--timeout=2h',
@@ -123,9 +123,9 @@ class Mounter {
     proc.stdout.on('data', onData);
     proc.stderr.on('data', onData);
     let exited = false;
-    proc.on('exit', (code) => { exited = true; this.log('rclone saiu com código', code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
+    proc.on('exit', (code) => { exited = true; this.log('rclone 退出，代码', code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
     for (let i = 0; i < 60; i++) {
-      if (exited) throw new Error('rclone não conseguiu montar: ' + lastErr);
+      if (exited) throw new Error('rclone 挂载失败：' + lastErr);
       if (await driveExists(letter)) { this.mode = 'rclone'; this.letter = letter; return { mode: 'rclone', letter }; }
       await sleep(500);
     }

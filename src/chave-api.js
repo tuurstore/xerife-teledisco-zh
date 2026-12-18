@@ -1,6 +1,6 @@
 'use strict';
 // Chave do app no Telegram (api_id/api_hash de my.telegram.org), embutida no build.
-// Assim o usuário final só faz login (QR Code ou telefone), igual ao TeleDrive.
+// 这样最终用户只需登录（二维码或手机号），与 TeleDrive 一致。
 // Para definir/trocar: node build/definir-chave.js <api_id> <api_hash>
 const fs = require('fs');
 const path = require('path');

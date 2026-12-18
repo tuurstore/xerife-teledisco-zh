@@ -1,5 +1,5 @@
 'use strict';
-// Login salvo (reconexão sem internet / sessão encerrada) e cache de carregamento (prévias).
+// 已保存登录（离线重连/会话终止）与加载缓存（预览）。
 const assert = require('assert');
 const os = require('os');
 const path = require('path');
@@ -15,7 +15,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const salvo = { session: 'SESSAO-SALVA', apiId: '1', apiHash: 'a'.repeat(32) };
   let gravado = null;
   const e = new Engine({ dataDir: path.join(tmp, 'd1'), rclonePath: 'x', config: { ...salvo }, saveConfig: (c) => { gravado = { ...c }; } });
-  assert.strictEqual(e.state().status, 'reconectando', 'abre já reconectando (não mostra QR)');
+  assert.strictEqual(e.state().status, 'reconectando', '启动时即处于重连状态（不显示二维码）');
   let falhas = 2, entrou = false;
   e._newClient = function () { this.tg = { connect: async () => { if (falhas-- > 0) throw new Error('sem internet'); }, sessaoValida: async () => true, disconnect: () => {} }; };
   e._afterLogin = async function () { entrou = true; this.status = 'conectado'; };
@@ -32,8 +32,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   e2._newClient = function () { this.tg = { connect: async () => {}, sessaoValida: async () => false, disconnect: () => {} }; };
   assert.strictEqual(await e2.resume(), false);
   assert.strictEqual(e2.status, 'desconectado');
-  assert.strictEqual(gravado.session, '', 'sessão encerrada no Telegram: pede login de novo');
-  console.log('OK: sessão encerrada pelo Telegram pede login de novo');
+  assert.strictEqual(gravado.session, '', 'Telegram 会话已终止：要求重新登录');
+  console.log('OK：Telegram 终止会话后要求重新登录');
 
   const e3 = new Engine({ dataDir: path.join(tmp, 'd3'), rclonePath: 'x', config: { ...salvo } });
   e3._newClient = function () { this.tg = { connect: async () => { throw new Error('sem internet'); }, disconnect: () => {} }; };
@@ -42,7 +42,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   e3.pararReconexao();
   assert.strictEqual(await pr, false);
   assert.strictEqual(e3.status, 'desconectado', '"Entrar com outra conta" funciona');
-  console.log('OK: dá para trocar de conta enquanto reconecta');
+  console.log('OK：重连过程中可以切换账户');
 
   // ---------- cache de carregamento ----------
   const dir = path.join(tmp, 'previas');
@@ -57,7 +57,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   tg1.preaquecer([video, { path: '/v/a.txt', parts: [{ msgId: 6, size: 100 }] }]);
   for (let i = 0; i < 50 && (tg1._trabalhando || tg1._filaPrev.length); i++) await sleep(20);
   await sleep(100);
-  assert.deepStrictEqual(baixados.sort((a, b) => a - b), [0, 5 * MB], 'abrir a pasta baixa começo e fim do vídeo (txt não)');
+  assert.deepStrictEqual(baixados.sort((a, b) => a - b), [0, 5 * MB], '打开文件夹会下载视频的开头和末尾（txt 不会）');
 
   const tg2 = falso(mk()); // depois de reiniciar o app
   baixados = [];
@@ -66,13 +66,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.strictEqual(inicio[0], 1);
   const fim = await ler(tg2, video.parts[0], 5 * MB, 5 * MB + 9);
   assert.strictEqual(fim.length, 10);
-  assert.deepStrictEqual(baixados, [], 'começo e fim vieram do cache em disco, sem baixar');
+  assert.deepStrictEqual(baixados, [], '开头和末尾来自磁盘缓存，无需下载');
   await ler(tg2, video.parts[0], 2 * MB, 2 * MB + 5);
-  assert.deepStrictEqual(baixados, [2 * MB], 'o meio do arquivo é baixado normalmente');
+  assert.deepStrictEqual(baixados, [2 * MB], '文件中部正常下载');
   assert.ok(tg2.previas.info().arquivos >= 2);
   await tg2.previas.limpar();
   assert.strictEqual(tg2.previas.info().arquivos, 0);
-  console.log('OK: cache de carregamento (prévias) em disco');
+  console.log('OK：磁盘加载缓存（预览）');
 
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('TUDO OK');

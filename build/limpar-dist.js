@@ -1,5 +1,5 @@
-// Apaga de dist\ os .exe/.blockmap de versões antigas — fica só a versão atual do package.json.
-// Roda sozinho antes de cada "npm run dist" e também depois (para limpar o que estava em uso).
+// 从 dist\ 删除旧版本的 .exe/.blockmap —— 只保留 package.json 中的当前版本。
+// 在每次 "npm run dist" 之前和之后自动运行（清理正在使用而无法删除的文件）。
 const fs = require('fs');
 const path = require('path');
 const { version } = require('../package.json');

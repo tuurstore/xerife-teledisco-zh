@@ -1,5 +1,5 @@
 'use strict';
-// Servidor WebDAV local (127.0.0.1) que expõe o índice + Telegram como sistema de arquivos.
+// 本地 WebDAV 服务器（127.0.0.1），将索引 + Telegram 暴露为文件系统。
 // O rclone (com WinFsp) monta este servidor como letra de unidade no Windows.
 const http = require('http');
 const fs = require('fs');
@@ -25,7 +25,7 @@ class DriveServer {
    * @param {object} o
    * @param {import('./index-store').IndexStore} o.index
    * @param {object} o.storage  backend com uploadFile/readRange/deleteMessages
-   * @param {string} [o.tmpDir] (não usado: o envio é direto, sem arquivo temporário)
+   * @param {string} [o.tmpDir]（未使用：直接上传，无临时文件）
    * @param {string} [o.token]  token Bearer exigido (rclone envia)
    */
   constructor({ index, storage, tmpDir, token, log, onActivity, ganchos }) {
@@ -37,7 +37,7 @@ class DriveServer {
     this.onActivity = onActivity || (() => {});
     this.server = null;
     this.port = 0;
-    this.carenciaApagar = 2 * 60 * 1000; // versão antiga de um arquivo substituído: apaga depois de 2 min
+    this.carenciaApagar = 2 * 60 * 1000; // 被替换文件的旧版本：2 分钟后删除
     this.active = new Map(); // id -> {type, name, done, total}
   }
 
@@ -176,7 +176,7 @@ class DriveServer {
       }
     }
     if ((node.parts || []).some((x) => x.cx) && this.ganchos.podeAbrirCifrado && !this.ganchos.podeAbrirCifrado()) {
-      this.log('Arquivo cifrado sem a senha neste PC:', node.path, '(digite a senha em Opções > Criptografia)');
+      this.log('加密文件，但本机无密码：', node.path, '（请在 选项 > 加密 中输入密码）');
       res.writeHead(403); return res.end('Arquivo cifrado: falta a senha de criptografia neste PC');
     }
     const ext = path.extname(node.path).toLowerCase();
@@ -221,12 +221,12 @@ class DriveServer {
   async _put(req, res, p) {
     if (p === '/') { res.writeHead(405); return res.end(); }
     const parent = this.index.get(parentOf(p));
-    if (!parent || parent.type !== 'dir') { await this._readBody(req); res.writeHead(409); return res.end('Pasta pai não existe'); }
+    if (!parent || parent.type !== 'dir') { await this._readBody(req); res.writeHead(409); return res.end('父文件夹不存在'); }
     const existing = this.index.get(p);
     if (existing && existing.type === 'dir') { await this._readBody(req); res.writeHead(405); return res.end(); }
 
     // Envio direto: o que chega da unidade vai na hora para o Telegram, sem passar por arquivo no disco.
-    // Arquivos acima de 1,9 GB viram várias mensagens (limite de 2 GB por arquivo do Telegram).
+    // 超过 1.9 GB 的文件会拆成多条消息（Telegram 单文件上限 2 GB）。
     const name = baseOf(p);
     const cl = req.headers['content-length'];
     const total = cl !== undefined && /^\d+$/.test(cl) ? Number(cl) : null;
@@ -273,14 +273,14 @@ class DriveServer {
       if (total !== null && recebido !== total) throw new Error(`Envio incompleto (${recebido} de ${total} bytes)`);
     } catch (e) {
       if (envio) envio.cancelar();
-      // desfaz o que já subiu
+      // 撤销已上传的内容
       if (parts.length) this.storage.deleteMessages(parts.map((x) => x.msgId), ref).catch(() => {});
       this._untrack(t);
       throw e;
     }
     this._untrack(t);
 
-    // grava no índice e apaga a versão antiga (se ninguém mais usa)
+    // 写入索引并删除旧版本（若无其他引用）
     const size = parts.reduce((a, x) => a + x.size, 0);
     const old = this.index.putFile(p, { size, parts });
     const seg = Math.max((Date.now() - t.started) / 1000, 0.1);
@@ -292,13 +292,13 @@ class DriveServer {
 
   /**
    * Apaga do Telegram as mensagens que nenhum arquivo usa mais. Com 'carencia' (ms), espera antes:
-   * se alguém ainda está lendo a versão antiga (ou dois envios do mesmo arquivo se cruzaram), nada quebra.
+   * 若仍有人在读取旧版本（或同一文件的两次上传交叉），也不会出错。
    */
   async _deleteOrphans(parts, carencia) {
     if (!parts || !parts.length) return;
     if (carencia) { const t = setTimeout(() => this._deleteOrphans(parts).catch(() => {}), carencia); if (t.unref) t.unref(); return; }
     const used = this.index.usedTags();
-    // apaga só mensagens dos canais do TeleDisco (principal e pastas); conversas importadas nunca são apagadas
+    // 只删除 TeleDisco 频道（主频道和文件夹频道）中的消息；导入的对话消息永不删除
     const grupos = new Map();
     for (const x of parts) {
       if (x.chat && !x.dono) continue;
@@ -308,7 +308,7 @@ class DriveServer {
       grupos.get(k).add(x.msgId);
     }
     for (const [k, ids] of grupos) {
-      try { await this.storage.deleteMessages([...ids], k ? JSON.parse(k) : null); } catch (e) { this.log('Não consegui apagar mensagens antigas', e.message); }
+      try { await this.storage.deleteMessages([...ids], k ? JSON.parse(k) : null); } catch (e) { this.log('无法删除旧消息', e.message); }
     }
   }
 

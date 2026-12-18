@@ -7,4 +7,4 @@ if (!/^\d{3,12}$/.test(apiId || '') || !/^[a-f0-9]{32}$/i.test(apiHash || '')) {
   process.exit(1);
 }
 console.log('Gravado em', gravarChaveEmbutida(apiId, apiHash));
-console.log('Conferência: api_id =', lerChaveEmbutida().apiId);
+console.log('校验：api_id =', lerChaveEmbutida().apiId);

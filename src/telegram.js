@@ -1,6 +1,6 @@
 'use strict';
-// Conexão com o Telegram (MTProto via GramJS, a mesma base do TeleDrive).
-// Login com a conta do usuário, canal privado como "disco", envio/leitura por partes.
+// 与 Telegram 的连接（通过 GramJS 的 MTProto，与 TeleDrive 同源）。
+// 用用户账户登录，私有频道作为“磁盘”，分片上传/读取。
 const fs = require('fs');
 const path = require('path');
 const bigInt = require('big-integer');
@@ -15,13 +15,13 @@ const crypto = require('crypto');
 const CHANNEL_TITLE = 'Xerife TeleDisco';
 const CHANNEL_MARK = '#teledisco-v1';
 const INDEX_FILE_NAME = 'teledisco-indice.json';
-const CHUNK = 1024 * 1024; // 1 MiB por requisição (máximo do upload.GetFile)
+const CHUNK = 1024 * 1024; // 每次请求 1 MiB（upload.GetFile 上限）
 const PARALLEL = 4;
-const UP_PARTE = 512 * 1024;            // tamanho de cada pedaço enviado (máximo do Telegram)
+const UP_PARTE = 512 * 1024;            // 每次上传分片的大小（Telegram 上限）
 const UP_GRANDE = 10 * 1024 * 1024;     // acima disso o Telegram exige o envio "grande"
-const UP_PARALELO = 6;                  // pedaços enviados ao mesmo tempo
+const UP_PARALELO = 6;                  // 同时上传的分片数
 
-/** Onde ficam os recursos (ícones) de um .exe/.dll: lê o cabeçalho PE do 1º trecho. */
+/** .exe/.dll 的资源（图标）所在位置：读取首个片段的 PE 头。 */
 function regiaoIconesPE(buf) {
   try {
     if (!buf || buf.length < 64 || buf.readUInt16LE(0) !== 0x5a4d) return null;
@@ -61,15 +61,15 @@ class TelegramStorage {
     this._filaPrev = [];
     this._naFila = new Set();
     this._trabalhando = 0;
-    this._regioes = new Map(); // chave -> Set(offsets) de ícones de .exe
-    this.chave = null; // chave-mestra da criptografia (Opções), quando ligada/desbloqueada
+    this._regioes = new Map(); // key -> Set(offsets)，.exe 图标区域
+    this.chave = null; // 加密主密钥（选项），开启/解锁后有效
   }
 
   sessionString() { return this.client.session.save(); }
 
   async connect() { await this.client.connect(); }
 
-  /** true = logado; false = sessão encerrada pelo Telegram; lança erro se for problema de rede. */
+  /** true = 已登录；false = 会话被 Telegram 终止；网络问题则抛出错误。 */
   async sessaoValida() {
     try { await this.client.invoke(new Api.updates.GetState()); return true; }
     catch (e) {
@@ -87,7 +87,7 @@ class TelegramStorage {
     return { id: String(u.id), name: [u.firstName, u.lastName].filter(Boolean).join(' '), username: u.username || '', phone: u.phone || '' };
   }
 
-  // ---------- Login em etapas (a interface pede telefone, código, senha 2FA) ----------
+  // ---------- 分步登录（界面依次要求手机号、验证码、2FA 密码） ----------
   async sendCode(phone) {
     const r = await this.client.sendCode({ apiId: this.apiId, apiHash: this.apiHash }, phone);
     this._login = { phone, hash: r.phoneCodeHash };
@@ -95,12 +95,12 @@ class TelegramStorage {
   }
 
   async signIn(code) {
-    if (!this._login) throw new Error('Peça o código primeiro');
+    if (!this._login) throw new Error('请先获取验证码');
     try {
       const r = await this.client.invoke(new Api.auth.SignIn({
         phoneNumber: this._login.phone, phoneCodeHash: this._login.hash, phoneCode: String(code).trim(),
       }));
-      if (r instanceof Api.auth.AuthorizationSignUpRequired) throw new Error('Esse número não tem conta no Telegram. Crie a conta no app do Telegram primeiro.');
+      if (r instanceof Api.auth.AuthorizationSignUpRequired) throw new Error('该号码没有 Telegram 账户。请先在 Telegram 应用中注册。');
       return { needPassword: false };
     } catch (e) {
       if (e.errorMessage === 'SESSION_PASSWORD_NEEDED') return { needPassword: true };
@@ -110,7 +110,7 @@ class TelegramStorage {
 
   /**
    * Login por QR Code (igual ao Telegram Desktop/TeleDrive). Chama onQr(url, expiraEm) a cada token novo.
-   * Resolve {needPassword} quando o usuário escaneia; rejeita se cancelado.
+   * 用户扫码后返回 {needPassword}；取消则拒绝。
    */
   async qrLogin(onQr, cancel) {
     const creds = { apiId: this.apiId, apiHash: this.apiHash };
@@ -174,9 +174,9 @@ class TelegramStorage {
       try {
         await this.client.invoke(new Api.channels.GetChannels({ id: [new Api.InputChannel({ channelId: bigInt(saved.id), accessHash: bigInt(saved.hash) })] }));
         return { ...saved, created: false };
-      } catch (e) { this.log('Canal salvo inválido, procurando...', e.message); this.peer = null; }
+      } catch (e) { this.log('已保存的频道无效，正在查找...', e.message); this.peer = null; }
     }
-    // procura nos diálogos um canal criado pelo app
+    // 在会话列表中查找应用创建的频道
     for await (const d of this.client.iterDialogs({ limit: 500 })) {
       const ent = d.entity;
       if (ent instanceof Api.Channel && ent.creator && ent.title === CHANNEL_TITLE) {
@@ -191,7 +191,7 @@ class TelegramStorage {
     }
     const res = await this.client.invoke(new Api.channels.CreateChannel({
       title: CHANNEL_TITLE,
-      about: `Armazenamento da unidade Xerife TeleDisco. Não apague as mensagens daqui. ${CHANNEL_MARK}`,
+      about: `Xerife TeleDisco 云盘存储。请勿删除此处的消息。${CHANNEL_MARK}`,
       broadcast: true,
     }));
     const ch = res.chats.find((c) => c instanceof Api.Channel);
@@ -216,8 +216,8 @@ class TelegramStorage {
   }
 
   /**
-   * Envio direto, sem arquivo temporário: os bytes que chegam da unidade vão sendo mandados ao Telegram
-   * em pedaços de 512 KB. 'tamanho' (se conhecido) evita guardar nada; sem ele, guarda até 10 MB na memória.
+   * 直接上传，无临时文件：从云盘传来的字节以流式发送到 Telegram
+   * 512 KB 分片。'tamanho'（若已知）则不缓存；否则最多在内存中暂存 10 MB。
    * Retorna {escrever(buf), concluir(caption) -> {msgId, size, cx?}, cancelar()}.
    */
   novoEnvio({ nome, tamanho, ref, cifrar, onProgress }) {
@@ -225,7 +225,7 @@ class TelegramStorage {
     const fileId = bigInt.randBetween(bigInt(1), bigInt('9223372036854775807'));
     const cif = cifrar ? novoCifrador(cifrar) : null;
     const conhecido = Number.isFinite(tamanho) && tamanho >= 0;
-    let grande = conhecido ? tamanho > UP_GRANDE : null; // null = ainda não sabe
+    let grande = conhecido ? tamanho > UP_GRANDE : null; // null = 尚不知道
     const totalConhecido = conhecido ? Math.max(1, Math.ceil(tamanho / UP_PARTE)) : -1;
     let pend = [], pendTam = 0, idx = 0, recebido = 0, enviado = 0, erro = null, cancelado = false;
     const voando = new Set();
@@ -265,12 +265,12 @@ class TelegramStorage {
       pendTam -= n;
       return out;
     };
-    // manda os pedaços completos; no modo "sem tamanho" guarda sempre o último (ele leva o total)
+    // 发送完整分片；"未知大小"模式下始终保留最后一片（它携带总长度）
     const despejar = async (fim) => {
       const pronto = () => {
         if (grande === null || pendTam === 0) return false;
         if (conhecido) return pendTam >= UP_PARTE || fim;
-        return pendTam > UP_PARTE; // sem tamanho: o último pedaço fica para concluir()
+        return pendTam > UP_PARTE; // 未知大小：最后一片留待 conclude() 收尾
       };
       while (pronto()) {
         while (voando.size >= UP_PARALELO) await Promise.race(voando).catch(() => {});
@@ -290,7 +290,7 @@ class TelegramStorage {
       async concluir(caption) {
         if (grande === null) grande = false;
         await despejar(true);
-        if (!conhecido && pendTam > 0) { // último pedaço: agora o total é conhecido
+        if (!conhecido && pendTam > 0) { // 最后一片：此时已知总长度
           await Promise.all([...voando]).catch(() => {});
           if (erro) throw erro;
           const total = idx + 1;
@@ -300,7 +300,7 @@ class TelegramStorage {
         if (erro) throw erro;
         if (conhecido && recebido !== tamanho) throw new Error(`Envio incompleto (${recebido} de ${tamanho} bytes)`);
         const partes = Math.max(idx, 1);
-        if (!recebido) throw new Error('Arquivo vazio não vai para o Telegram');
+        if (!recebido) throw new Error('空文件不会上传到 Telegram');
         const arq = grande ? new Api.InputFileBig({ id: fileId, parts: partes, name: nome }) : new Api.InputFile({ id: fileId, parts: partes, name: nome, md5Checksum: '' });
         const ref2 = ref || null;
         const msg = await tg.client.sendFile(ref2 ? tg._peerDe(ref2) : tg.peer, {
@@ -318,13 +318,13 @@ class TelegramStorage {
   /** Decifra (se o arquivo foi enviado com criptografia) um trecho lido no byte 'offset'. */
   _abrir(part, offset, buf) {
     if (!part || typeof part !== 'object' || !part.cx) return buf;
-    if (!this.chave) throw Object.assign(new Error('Este arquivo está cifrado. Digite a senha de criptografia em Opções para abrir.'), { code: 'EACCES' });
+    if (!this.chave) throw Object.assign(new Error('此文件已加密。请在选项中输入加密密码以打开。'), { code: 'EACCES' });
     return aplicarCTR(this.chave, part.cx, offset, buf);
   }
 
   async deleteMessages(ids, ref) {
     const list = [...new Set(ids)].filter((x) => Number.isInteger(x));
-    if (ref && ref.type !== 'channel') return; // só apaga nos canais do TeleDisco
+    if (ref && ref.type !== 'channel') return; // 仅删除 TeleDisco 频道中的消息
     const canal = ref ? new Api.InputChannel({ channelId: bigInt(ref.id), accessHash: bigInt(ref.hash || 0) }) : this.peer;
     const pre = ref ? `channel${ref.id}` : 'tdc';
     for (let i = 0; i < list.length; i += 100) {
@@ -338,7 +338,7 @@ class TelegramStorage {
   async criarCanal(titulo) {
     const res = await this.client.invoke(new Api.channels.CreateChannel({
       title: String(titulo).slice(0, 128),
-      about: 'Pasta da unidade Xerife TeleDisco. O que você enviar aqui aparece na pasta do computador. #teledisco-pasta',
+      about: 'Xerife TeleDisco 云盘文件夹。你在此发送的内容会显示在电脑的文件夹中。 #teledisco-pasta',
       broadcast: true,
     }));
     const ch = res.chats.find((c) => c instanceof Api.Channel);
@@ -369,11 +369,11 @@ class TelegramStorage {
     } catch (e) {
       const m = e.errorMessage || '';
       if (/CHANNEL_INVALID|CHANNEL_PRIVATE|CHANNEL_PUBLIC_GROUP_NA/.test(m)) return false;
-      return true; // erro de rede: na dúvida, não mexe
+      return true; // 网络错误：不确定时不改动
     }
   }
 
-  /** Canais privados (não grupos) criados por você, menos o canal principal do TeleDisco. */
+  /** 你创建的私有频道（非群组），不含 TeleDisco 主频道。 */
   async meusCanais() {
     const principal = this.peer && this.peer.channelId ? this.peer.channelId.toString() : null;
     const lista = [];
@@ -395,7 +395,7 @@ class TelegramStorage {
   }
 
   // ---------- Leitura ----------
-  /** InputPeer de uma conversa (ref salvo no índice) ou o canal do TeleDisco. */
+  /** 某个对话的 InputPeer（索引中保存的 ref）或 TeleDisco 频道。 */
   _peerDe(ref) {
     if (!ref) return this.peer;
     if (ref.type === 'self') return new Api.InputPeerSelf();
@@ -405,7 +405,7 @@ class TelegramStorage {
     throw new Error('Conversa desconhecida');
   }
 
-  /** Aceita o número da mensagem (canal do TeleDisco) ou a parte do índice {msgId, chat, thumb}. */
+  /** 接受消息编号（TeleDisco 频道）或索引分片 {msgId, chat, thumb}。 */
   async _message(part, fresh) {
     const ref = typeof part === 'object' ? part.chat : null;
     const msgId = typeof part === 'object' ? part.msgId : part;
@@ -414,7 +414,7 @@ class TelegramStorage {
     if (!fresh && c && Date.now() - c.at < 30 * 60 * 1000) return c.msg;
     const [msg] = await this.client.getMessages(this._peerDe(ref), { ids: [msgId] });
     if (!msg || !msg.media || !(msg.media.document || msg.media.photo)) {
-      throw Object.assign(new Error(`Mensagem ${msgId} não encontrada (foi apagada no Telegram?)`), { code: 'ENOENT' });
+      throw Object.assign(new Error(`消息 ${msgId} 未找到（是否已在 Telegram 中删除？）`), { code: 'ENOENT' });
     }
     this._msgCache.set(ck, { msg, at: Date.now() });
     return msg;
@@ -458,14 +458,14 @@ class TelegramStorage {
     throw new Error('Falha ao baixar trecho');
   }
 
-  // ---------- Cache de carregamento (prévias) ----------
+  // ---------- 加载缓存（预览） ----------
   _chavePrev(part) {
     const ref = typeof part === 'object' ? part.chat : null;
     const id = typeof part === 'object' ? part.msgId : part;
     return (ref ? `${ref.type}${ref.id || ''}` : 'tdc') + ':' + id + (part && part.thumb ? ':' + part.thumb : '');
   }
 
-  /** O 1º trecho de todo arquivo e o último (se o tamanho é conhecido) ficam guardados em disco. */
+  /** 每个文件的首段和末段（若已知大小）保存在磁盘上。 */
   _cacheavel(part, offset) {
     if (!this.previas) return false;
     if (offset === 0) return true;
@@ -475,7 +475,7 @@ class TelegramStorage {
     return !!r && r.has(offset);
   }
 
-  /** Trechos com os ícones de um .exe (até 6 MB), a partir do 1º trecho. */
+  /** 从首段开始、含 .exe 图标的片段（最多 6 MB）。 */
   _anotarRegiao(part, buf0) {
     const r = regiaoIconesPE(buf0);
     if (!r) return [];
@@ -498,13 +498,13 @@ class TelegramStorage {
   }
 
   /**
-   * Ao abrir uma pasta: busca de uma vez os dados das mensagens e baixa em segundo plano o começo
-   * dos arquivos que o Windows lê para miniaturas/propriedades (fotos, vídeos, músicas, PDF, Office, .exe).
+   * 打开文件夹时：一次性获取消息数据，并在后台下载文件开头
+   * 片段（Windows 读取它们生成缩略图/属性：照片、视频、音乐、PDF、Office、.exe）。
    */
   preaquecer(arquivos) {
     if (!this.previas) return;
     const RE = /\.(jpe?g|png|gif|webp|bmp|heic|tiff?|mp4|mkv|mov|avi|wmv|webm|m4v|3gp|mp3|m4a|flac|wav|ogg|opus|pdf|docx?|xlsx?|pptx?|exe|dll|epub|psd|zip|apk)$/i;
-    const FIM = /\.(mp4|mov|m4v|3gp|mkv|webm|avi|pdf|docx|xlsx|pptx|epub|zip|apk)$/i; // índice/sumário no fim do arquivo
+    const FIM = /\.(mp4|mov|m4v|3gp|mkv|webm|avi|pdf|docx|xlsx|pptx|epub|zip|apk)$/i; // 索引/摘要位于文件末尾
     const novos = [];
     for (const f of arquivos.slice(0, 300)) {
       if (!RE.test(f.path) || !f.parts || !f.parts.length) continue;
@@ -551,7 +551,7 @@ class TelegramStorage {
       this._trabalhando++;
       (async () => {
         const buf = await this._trecho(x.part, x.o, {});
-        if (x.o === 0) { // .exe: já busca também o pedaço onde ficam os ícones
+        if (x.o === 0) { // .exe：同时获取图标所在的片段
           let claro = null; try { claro = this._abrir(x.part, 0, buf); } catch {}
           const extra = this._anotarRegiao(x.part, claro).map((o) => ({ part: x.part, o, k: this._chavePrev(x.part) + '@' + o }))
             .filter((y) => !this._naFila.has(y.k));
@@ -562,7 +562,7 @@ class TelegramStorage {
     }
   }
 
-  /** Lê bytes [start, end] (inclusivo) de uma parte. Gerador assíncrono de Buffers, com downloads em paralelo. */
+  /** 读取某分片的字节 [start, end]（含）。异步生成 Buffer，支持并行下载。 */
   async *readRange(part, start, end) {
     if (end < start) return;
     if (part && part.cx && !this.chave) this._abrir(part, 0, Buffer.alloc(0)); // erro claro: falta a senha
@@ -572,8 +572,8 @@ class TelegramStorage {
     const state = {};
     const pending = [];
     let next = 0;
-    // O Windows lê só o começo de dezenas de arquivos para montar ícones/miniaturas: 1 pedaço por vez
-    // até ficar claro que é uma leitura contínua (cópia/vídeo), aí baixa 4 em paralelo.
+    // Windows 只读取大量文件的开头来生成图标/缩略图：一次 1 个分片
+    // 直到确认是连续读取（复制/视频），才改为 4 个并行下载。
     let paralelo = 1, lidos = 0;
     const launch = () => { while (pending.length < paralelo && next < offsets.length) { const o = offsets[next++]; pending.push({ o, p: this._trecho(part, o, state) }); } };
     launch();
@@ -589,8 +589,8 @@ class TelegramStorage {
     }
   }
 
-  // ---------- Sincronização: conversas e mídia ----------
-  /** Mensagens Salvas + canais e grupos da conta (menos o canal do próprio TeleDisco). */
+  // ---------- 同步：对话与媒体 ----------
+  /** 收藏消息 + 账户中的频道和群组（不含 TeleDisco 自身频道）。 */
   async listarConversas() {
     const meuCanal = this.peer && this.peer.channelId ? this.peer.channelId.toString() : null;
     const lista = [{ key: 'self', title: 'Mensagens Salvas', kind: 'salvas', ref: { type: 'self' }, criador: true }];
@@ -607,7 +607,7 @@ class TelegramStorage {
     return lista;
   }
 
-  /** Percorre fotos, vídeos, arquivos e músicas de uma conversa com id > minId. Gera {msg, info}. */
+  /** 遍历对话中 id > minId 的照片、视频、文件和音乐。生成 {msg, info}。 */
   async *varrerMidia(ref, minId) {
     const peer = ref.type === 'self' ? 'me' : this._peerDe(ref);
     const vistos = new Set();
@@ -621,17 +621,17 @@ class TelegramStorage {
     }
   }
 
-  // ---------- Backup do índice dentro do próprio canal ----------
+  // ---------- 在频道内备份索引 ----------
   async backupIndex(json) {
     const buf = Buffer.from(JSON.stringify(json));
     const envio = this.novoEnvio({ nome: INDEX_FILE_NAME, tamanho: buf.length });
     for (let o = 0; o < buf.length; o += UP_PARTE) await envio.escrever(buf.subarray(o, o + UP_PARTE));
-    const { msgId } = await envio.concluir(`${CHANNEL_MARK} índice rev ${json.rev}`);
+    const { msgId } = await envio.concluir(`${CHANNEL_MARK} 索引 版本 ${json.rev}`);
     try { await this.client.invoke(new Api.messages.UpdatePinnedMessage({ peer: this.peer, id: msgId, silent: true })); } catch {}
     return msgId;
   }
 
-  /** Procura o backup de índice mais recente no canal. Se for o mesmo de 'conhecido', não baixa. */
+  /** 查找频道中最新的索引备份。若与 'conhecido' 相同则不下载。 */
   async findLatestIndex(conhecido) {
     const msgs = await this.client.getMessages(this.peer, { limit: 30, search: INDEX_FILE_NAME });
     let best = null;
@@ -668,7 +668,7 @@ function dataNome(msg) {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
 }
 
-/** Nome, tamanho e tipo do arquivo de uma mensagem; null se não for arquivo (figurinha, GIF, voz, vídeo redondo). */
+/** 消息中文件的名称、大小和类型；非文件时返回 null（贴纸、GIF、语音、圆形视频）。 */
 function infoMidia(msg) {
   const m = msg.media;
   if (!m) return null;

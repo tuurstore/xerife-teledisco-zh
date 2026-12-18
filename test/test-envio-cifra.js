@@ -1,5 +1,5 @@
 'use strict';
-// Envio direto (sem arquivo temporário) e criptografia opcional, com o Telegram simulado no nível do protocolo.
+// 直接上传（无临时文件）与可选加密，Telegram 在协议层模拟。
 const assert = require('assert');
 const os = require('os');
 const path = require('path');
@@ -17,7 +17,7 @@ const MB = 1024 * 1024;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha = (b) => crypto.createHash('sha1').update(b).digest('hex');
 
-/** Telegram falso: guarda os pedaços recebidos (SaveFilePart/SaveBigFilePart) e monta o arquivo no sendFile. */
+/** 模拟 Telegram：保存收到的分片（SaveFilePart/SaveBigFilePart），在 sendFile 时组装文件。 */
 function telegramFalso(tg) {
   const arquivos = new Map(); // fileId -> Map(parte -> bytes)
   const totais = new Map();
@@ -42,8 +42,8 @@ function telegramFalso(tg) {
   tg.client.sendFile = async (peer, o) => {
     const f = o.file, k = f.id.toString();
     const partes = arquivos.get(k);
-    assert.strictEqual(partes.size, f.parts, 'número de partes confere');
-    if (f instanceof Api.InputFileBig) assert.strictEqual(totais.get(k), f.parts, 'o último pedaço grande leva o total certo');
+    assert.strictEqual(partes.size, f.parts, '分片数正确');
+    if (f instanceof Api.InputFileBig) assert.strictEqual(totais.get(k), f.parts, '大文件最后一片携带正确的总长度');
     const dados = Buffer.concat([...Array(f.parts).keys()].map((i) => partes.get(i)));
     const id = n++;
     msgs.set(id, { id, dados, nome: o.attributes[0].fileName, legenda: o.caption, grande: f instanceof Api.InputFileBig });
@@ -80,13 +80,13 @@ function get(port, p, range) {
   assert.throws(() => cifra.criarCofre('123'), /6 caracteres/);
   const cofre2 = cifra.embrulhar(chave, 'nova-senha-123');
   assert.ok(cifra.abrirCofre(cofre2, 'nova-senha-123').equals(chave) && cofre2.id === cofre.id);
-  assert.ok(!JSON.stringify(cofre).includes(chave.toString('base64')), 'a chave não vai aberta no índice');
+  assert.ok(!JSON.stringify(cofre).includes(chave.toString('base64')), '密钥不会以明文进入索引');
   // CTR: decifrar a partir de qualquer byte
   const claro = crypto.randomBytes(3 * MB + 77);
   const c = cifra.novoCifrador(chave);
   const cif = Buffer.concat([c.cifrar(claro.subarray(0, 1000)), c.cifrar(claro.subarray(1000))]);
   for (const o of [0, 5, 16, 1000, MB, MB + 3, 3 * MB + 70]) assert.ok(cifra.aplicarCTR(chave, c.iv, o, cif.subarray(o, o + 5000)).equals(claro.subarray(o, o + 5000)), 'CTR no byte ' + o);
-  console.log('OK: cofre com senha (certa/errada/troca) e CTR em qualquer posição');
+  console.log('OK：密码保险箱（正确/错误/修改）及任意位置的 CTR 读取');
 
   // ---------- envio direto pelo servidor da unidade ----------
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdenvio-'));
@@ -110,11 +110,11 @@ function get(port, p, range) {
   n = index.get('/grande.bin');
   m = reg.msgs.get(n.parts[0].msgId);
   assert.ok(m.dados.equals(grande) && m.grande, 'arquivo grande chegou igual');
-  assert.ok(reg.chamadas.every((x) => x.total === Math.ceil(grande.length / (512 * 1024))), 'com tamanho conhecido o total vai certo desde o 1º pedaço');
-  assert.ok(reg.maxSimult > 1 && reg.maxSimult <= 6, 'pedaços em paralelo: ' + reg.maxSimult);
+  assert.ok(reg.chamadas.every((x) => x.total === Math.ceil(grande.length / (512 * 1024))), '已知大小时从第一片起总长度就正确');
+  assert.ok(reg.maxSimult > 1 && reg.maxSimult <= 6, '并行分片数：' + reg.maxSimult);
   const r1 = await get(port, '/grande.bin', 'bytes=5000000-5100000');
   assert.ok(r1.status === 206 && r1.body.equals(grande.subarray(5000000, 5100001)));
-  console.log(`OK: arquivo grande em fluxo (${reg.chamadas.length} pedaços, até ${reg.maxSimult} ao mesmo tempo) e leitura de trecho`);
+  console.log(`OK：大文件流式上传（${reg.chamadas.length} 个分片，最多 ${reg.maxSimult} 个并发）及片段读取`);
 
   reg.chamadas.length = 0;
   const semTam = crypto.randomBytes(12 * MB + 999);
@@ -123,7 +123,7 @@ function get(port, p, range) {
   m = reg.msgs.get(n.parts[0].msgId);
   assert.ok(m.dados.equals(semTam) && m.grande && n.size === semTam.length);
   const ult = reg.chamadas[reg.chamadas.length - 1];
-  assert.ok(reg.chamadas.slice(0, -1).every((x) => x.total === -1) && ult.total === reg.chamadas.length, 'sem tamanho: -1 até o último pedaço, que leva o total');
+  assert.ok(reg.chamadas.slice(0, -1).every((x) => x.total === -1) && ult.total === reg.chamadas.length, '未知大小：最后一片之前为 -1，最后一片携带总数');
   const semTamPeq = crypto.randomBytes(3 * MB);
   assert.strictEqual(await put(port, '/sem-tamanho-peq.bin', semTamPeq, true), 201);
   assert.ok(reg.msgs.get(index.get('/sem-tamanho-peq.bin').parts[0].msgId).dados.equals(semTamPeq));
@@ -132,24 +132,24 @@ function get(port, p, range) {
   // ---------- criptografia ligada ----------
   chaveAtiva = chave; tg.chave = chave;
   const segredo = Buffer.concat([Buffer.from('MZ segredo '), crypto.randomBytes(14 * MB)]);
-  assert.strictEqual(await put(port, '/Pasta/segredo.pdf', segredo), 409); // pasta pai não existe
+  assert.strictEqual(await put(port, '/Pasta/segredo.pdf', segredo), 409); // 父文件夹不存在
   index.mkdir('/Pasta');
   assert.strictEqual(await put(port, '/Pasta/segredo.pdf', segredo), 201);
   n = index.get('/Pasta/segredo.pdf');
   m = reg.msgs.get(n.parts[0].msgId);
   assert.ok(n.parts[0].cx, 'parte marcada como cifrada');
   assert.ok(!m.dados.equals(segredo) && !m.dados.includes(Buffer.from('segredo')), 'o Telegram recebeu bytes embaralhados');
-  assert.ok(/^[0-9a-f]{16}\.tdc$/.test(m.nome) && !m.legenda.includes('segredo') && m.legenda.startsWith('🔒'), 'nome e legenda no Telegram não revelam o arquivo');
+  assert.ok(/^[0-9a-f]{16}\.tdc$/.test(m.nome) && !m.legenda.includes('segredo') && m.legenda.startsWith('🔒'), 'Telegram 中的文件名和说明不泄露原文件信息');
   let r = await get(port, '/Pasta/segredo.pdf');
   assert.ok(r.status === 200 && r.body.equals(segredo), 'abre normal pela unidade');
   r = await get(port, '/Pasta/segredo.pdf', 'bytes=7340039-7400000');
   assert.ok(r.status === 206 && r.body.equals(segredo.subarray(7340039, 7400001)), 'trecho do meio decifrado');
   tg.chave = null;
   r = await get(port, '/Pasta/segredo.pdf');
-  assert.strictEqual(r.status, 403, 'sem a senha neste PC: não abre');
+  assert.strictEqual(r.status, 403, '本机无密码时：无法打开');
   tg.chave = chave;
   chaveAtiva = null;
-  console.log('OK: criptografia: Telegram só vê bytes embaralhados e nome aleatório; a unidade abre normal; sem senha não abre');
+  console.log('OK：加密——Telegram 只看到乱码字节和随机名称；云盘可正常打开；无密码打不开');
 
   // ---------- cofre viaja entre computadores (troca de senha mais nova vence) ----------
   const base = { nodes: [], meta: { cifra: cofre } };
@@ -157,12 +157,12 @@ function get(port, p, range) {
   const remoto = { nodes: [], meta: { cifra: { ...cofre2, at: cofre.at + 1000 } } };
   assert.strictEqual(mesclarIndices(base, local, remoto).json.meta.cifra.at, cofre.at + 1000);
   assert.strictEqual(mesclarIndices(null, { nodes: [], meta: {} }, remoto).json.meta.cifra.id, cofre.id, 'PC novo recebe o cofre');
-  console.log('OK: o cofre da chave vai junto no índice para os outros computadores');
+  console.log('OK：密钥保险箱随索引一起同步到其他电脑');
 
   await server.close();
-  assert.ok(!fs.existsSync(path.join(tmp, 'temp')), 'nada de pasta temporária');
+  assert.ok(!fs.existsSync(path.join(tmp, 'temp')), '不应有临时文件夹');
 
-  // ---------- limpeza do cache antigo do rclone (versões anteriores enchiam o C:) ----------
+  // ---------- 清理 rclone 旧缓存（旧版本曾把 C 盘塞满） ----------
   const { limparCacheAntigo } = require('../src/mount');
   const cd = path.join(tmp, 'cache');
   const criar = (pasta, dirty) => {
@@ -174,11 +174,11 @@ function get(port, p, range) {
   criar('：webdav{AAA}', false); criar('：webdav{BBB}', false); criar('：webdav{PEND}', true);
   const lr = await limparCacheAntigo(cd, null);
   assert.deepStrictEqual([lr.apagados, lr.mantidas, lr.bytes], [2, 1, 600000]);
-  assert.deepStrictEqual(fs.readdirSync(path.join(cd, 'vfs')), ['：webdav{PEND}'], 'só fica a pasta com envio pendente');
+  assert.deepStrictEqual(fs.readdirSync(path.join(cd, 'vfs')), ['：webdav{PEND}'], '只保留有待上传任务的文件夹');
   criar('：webdav{ATUAL}', false);
   await limparCacheAntigo(cd, '：webdav{ATUAL}');
   assert.ok(fs.existsSync(path.join(cd, 'vfs', '：webdav{ATUAL}')), 'a pasta da montagem atual fica');
-  console.log('OK: cache antigo do rclone é apagado (menos envios pendentes e a montagem atual)');
+  console.log('OK：rclone 旧缓存已清除（保留待上传任务和当前挂载）');
   console.log('\nTODOS OS TESTES PASSARAM');
   process.exit(0);
 })().catch((e) => { console.error('FALHOU:', e); process.exit(1); });

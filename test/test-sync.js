@@ -1,6 +1,6 @@
 'use strict';
-// Testa a sincronização sem Telegram: importação organizada por pastas, não duplicar,
-// não apagar mensagens de outras conversas e a mesclagem do índice entre 2 computadores.
+// 无 Telegram 测试同步：按文件夹导入、不重复、
+// 不删除其他对话的消息，以及两台电脑间的索引合并。
 const assert = require('assert');
 const os = require('os');
 const path = require('path');
@@ -26,48 +26,48 @@ const tg = {
 
 (async () => {
   // categorias
-  assert.strictEqual(categoria('a.EXE'), 'Programas');
-  assert.strictEqual(categoria('x', 'video/mp4'), 'Vídeos');
-  assert.strictEqual(categoria('x.rar'), 'Compactados');
-  assert.strictEqual(categoria('x.qqq'), 'Outros');
+  assert.strictEqual(categoria('a.EXE'), '程序');
+  assert.strictEqual(categoria('x', 'video/mp4'), '视频');
+  assert.strictEqual(categoria('x.rar'), '压缩包');
+  assert.strictEqual(categoria('x.qqq'), '其他');
   assert.strictEqual(nomeSeguro('a:b?c.'), 'a_b_c');
 
   const index = new IndexStore(path.join(tmp, 'i.json'));
   const chat = { key: 'self', title: 'Mensagens Salvas', kind: 'salvas', ref: { type: 'self' }, on: true };
   index.meta.sync = { chats: { self: chat } };
   const n1 = await importarConversas(tg, index, [chat]);
-  assert.strictEqual(n1, 5, 'deveria importar 5 arquivos');
+  assert.strictEqual(n1, 5, '应导入 5 个文件');
   const raiz = '/Telegram/Mensagens Salvas';
-  assert.ok(index.get(raiz + '/Fotos/foto_1.jpg'));
-  assert.ok(index.get(raiz + '/Programas/App Legal.apk'));
-  assert.ok(index.get(raiz + '/Documentos/contrato.pdf'));
-  assert.ok(index.get(raiz + '/Documentos/contrato (2).pdf'), 'nome repetido vira (2)');
-  assert.ok(index.get(raiz + '/Vídeos/filme_parte 1_.mkv'), 'nome inválido no Windows corrigido');
+  assert.ok(index.get(raiz + '/照片/foto_1.jpg'));
+  assert.ok(index.get(raiz + '/程序/App Legal.apk'));
+  assert.ok(index.get(raiz + '/文档/contrato.pdf'));
+  assert.ok(index.get(raiz + '/文档/contrato (2).pdf'), 'nome repetido vira (2)');
+  assert.ok(index.get(raiz + '/视频/filme_parte 1_.mkv'), 'Windows 非法名称已修正');
   assert.strictEqual(chat.lastId, 15);
-  const foto = index.get(raiz + '/Fotos/foto_1.jpg');
+  const foto = index.get(raiz + '/照片/foto_1.jpg');
   assert.deepStrictEqual(foto.parts[0], { msgId: 10, size: 1000, chat: { type: 'self' }, thumb: 'y' });
-  assert.strictEqual(foto.mtime, 1700000000 * 1000, 'data do arquivo = data da mensagem');
+  assert.strictEqual(foto.mtime, 1700000000 * 1000, '文件日期 = 消息日期');
   console.log('OK: importa e organiza por pastas');
 
-  // de novo: nada duplicado; mesmo apagando lastId (varre tudo), reconhece o que já veio
+  // 再次运行：不重复；即使删除 lastId（全量扫描），也能识别已导入内容
   chat.lastId = 0;
-  index.move(raiz + '/Programas/App Legal.apk', '/App renomeado.apk');
+  index.move(raiz + '/程序/App Legal.apk', '/App renomeado.apk');
   const n2 = await importarConversas(tg, index, [chat]);
-  assert.strictEqual(n2, 0, 'não pode duplicar (nem o que foi movido/renomeado)');
+  assert.strictEqual(n2, 0, '不应重复（移动/重命名的也不应重复）');
   msgs.push({ id: 20, date: 1700001000, info: { name: 'novo.zip', size: 10, mime: 'application/zip' } });
   const n3 = await importarConversas(tg, index, [chat]);
   assert.strictEqual(n3, 1);
-  assert.ok(index.get(raiz + '/Compactados/novo.zip'));
-  console.log('OK: sincronização incremental sem duplicar');
+  assert.ok(index.get(raiz + '/压缩包/novo.zip'));
+  console.log('OK：增量同步不重复');
 
-  // apagar arquivo importado NÃO apaga mensagem da conversa original; do canal sim
+  // 删除导入的文件不会删除原对话的消息；删除频道文件则会
   const apagadas = [];
   const srv = new DriveServer({ index, storage: { deleteMessages: async (ids) => apagadas.push(...ids) }, tmpDir: tmp, token: 'x', log: () => {} });
   index.putFile('/meu.txt', { size: 3, parts: [{ msgId: 999, size: 3 }] });
-  await srv._deleteOrphans(index.remove(raiz + '/Fotos/foto_1.jpg'));
+  await srv._deleteOrphans(index.remove(raiz + '/照片/foto_1.jpg'));
   await srv._deleteOrphans(index.remove('/meu.txt'));
-  assert.deepStrictEqual(apagadas, [999], 'só a mensagem do canal do TeleDisco pode ser apagada');
-  console.log('OK: apagar na unidade não apaga a mensagem original');
+  assert.deepStrictEqual(apagadas, [999], '只有 TeleDisco 频道的消息会被删除');
+  console.log('OK：在云盘中删除不会删除原始消息');
 
   // mesclagem entre 2 computadores
   const mk = (nodes, meta) => ({ rev: 1, nodes: [{ path: '/', type: 'dir' }, ...nodes], meta: meta || {} });
@@ -78,7 +78,7 @@ const tg = {
   const { json, igualAoRemoto } = mesclarIndices(base, local, remoto);
   const paths = json.nodes.map((n) => n.path).sort();
   assert.deepStrictEqual(paths, ['/P/local.txt', '/a.txt', '/c.txt', '/remoto.txt']);
-  assert.strictEqual(json.nodes.find((n) => n.path === '/c.txt').parts[0].msgId, 33, 'mudança local mantida');
+  assert.strictEqual(json.nodes.find((n) => n.path === '/c.txt').parts[0].msgId, 33, '本地改动被保留');
   assert.strictEqual(json.meta.sync.chats.self.lastId, 50);
   assert.strictEqual(igualAoRemoto, false);
   const idx2 = new IndexStore(path.join(tmp, 'j.json'));

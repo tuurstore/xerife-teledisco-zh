@@ -1,10 +1,10 @@
 'use strict';
-// Pré-carregador de ícones e miniaturas.
-// O que deixa a pasta lenta não é a lista de arquivos (essa é instantânea): é o Windows abrindo cada
-// arquivo para desenhar a miniatura (fotos, vídeos, PDF, Office) ou tirar o ícone de dentro do .exe.
-// Aqui um processo separado, em prioridade baixa, pede ao próprio Windows para gerar essas miniaturas
-// e ícones de toda a unidade, um arquivo por vez. Ele guarda no cache dele (thumbcache/iconcache), que
-// sobrevive a reinícios — então, ao abrir a pasta, os ícones já aparecem prontos.
+// 图标和缩略图预加载器。
+// 让文件夹变慢的不是文件列表（它是瞬时的）：而是 Windows 逐个打开
+// 文件以绘制缩略图（照片、视频、PDF、Office）或从 .exe 中提取图标。
+// 这里用一个独立进程、低优先级地请求 Windows 自身生成这些缩略图
+// 和整个云盘的图标，一次一个文件。结果保存在 Windows 缓存（thumbcache/iconcache）中，
+// 重启后依然有效——因此打开文件夹时图标已经就绪。
 // IMPORTANTE: roda em outro processo (powershell) porque este processo serve a unidade.
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -17,7 +17,7 @@ const LOTE = 40;
 const SEM_RESPOSTA = 3 * 60 * 1000; // arquivo travado: pula
 const VALIDADE = 30 * 24 * 3600 * 1000; // refaz depois de 30 dias (o Windows pode ter limpado o cache dele)
 
-// Só ASCII (o PowerShell 5.1 lê .ps1 sem BOM como ANSI).
+// 仅 ASCII（PowerShell 5.1 将无 BOM 的 .ps1 按 ANSI 读取）。
 const SCRIPT = String.raw`param([string]$Lista)
 $ErrorActionPreference = 'Continue'
 Add-Type -TypeDefinition @"
@@ -147,7 +147,7 @@ class Miniaturas {
     try {
       await fsp.writeFile(script, SCRIPT, 'ascii');
       await fsp.writeFile(lista, lote.map((n) => `${L}:` + n.path.replace(/\//g, '\\')).join('\r\n'), 'utf8');
-    } catch (e) { this.log('Miniaturas: não consegui preparar:', e.message); return; }
+    } catch (e) { this.log('缩略图：准备失败：', e.message); return; }
 
     const proc = spawn(this.ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Lista', lista], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
     this.proc = proc;

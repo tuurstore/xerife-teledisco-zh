@@ -50,7 +50,7 @@ const sha = (b) => crypto.createHash('sha1').update(b).digest('hex');
   r = await fetch(`http://127.0.0.1:${port}/Pasta%20A/arquivo%20%C3%A7.bin`, { method: 'MOVE', headers: { ...H, Destination: `http://127.0.0.1:${port}/Pasta%20A/renomeado.bin` } });
   assert.strictEqual(r.status, 201);
   assert.ok(index.get('/Pasta A/renomeado.bin') && !index.get('/Pasta A/arquivo ç.bin'));
-  assert.strictEqual(storage.uploads, 1, 'mover não pode reenviar');
+  assert.strictEqual(storage.uploads, 1, '移动操作不应重新上传');
   console.log('OK: HTTP (PROPFIND, MKCOL, PUT, Range, MOVE, token)');
 
   // 2) montagem real
@@ -79,10 +79,10 @@ const sha = (b) => crypto.createHash('sha1').update(b).digest('hex');
       await sleep(500);
     }
     const n = index.get('/Nova Pasta/Sub/grande.dat');
-    assert.ok(n && n.size === big.length, 'arquivo grande não chegou ao índice');
+    assert.ok(n && n.size === big.length, '大文件未进入索引');
     const chunks = [];
     for (const p of n.parts) for await (const b of storage.readRange(p, 0, p.size - 1)) chunks.push(b);
-    assert.strictEqual(sha(Buffer.concat(chunks)), sha(big), 'conteúdo enviado difere');
+    assert.strictEqual(sha(Buffer.concat(chunks)), sha(big), '上传内容不一致');
     assert.ok(index.get('/Nova Pasta/nota-movida.txt'), 'renomear entre pastas falhou');
     console.log('OK: escrita, pastas e mover pela unidade');
 
@@ -90,9 +90,9 @@ const sha = (b) => crypto.createHash('sha1').update(b).digest('hex');
     for (let i = 0; i < 40 && index.get('/Nova Pasta'); i++) await sleep(500);
     assert.ok(!index.get('/Nova Pasta'), 'apagar pasta falhou');
     console.log('OK: apagar pasta; mensagens apagadas:', storage.deleted.length);
-    assert.ok(!fs.existsSync(path.join(base, 'temp')), 'envio direto não pode criar pasta temporária');
+    assert.ok(!fs.existsSync(path.join(base, 'temp')), '直接上传不应创建临时文件夹');
     const cacheBytes = fs.existsSync(path.join(base, 'cache')) ? fs.readdirSync(path.join(base, 'cache'), { recursive: true }).map((f) => { try { const st = fs.statSync(path.join(base, 'cache', f)); return st.isFile() ? st.size : 0; } catch { return 0; } }).reduce((a, b) => a + b, 0) : 0;
-    assert.strictEqual(cacheBytes, 0, 'modo direto não pode guardar cache no disco');
+    assert.strictEqual(cacheBytes, 0, '直接模式不应在磁盘保存缓存');
     console.log('OK: nada gravado no disco local (sem temp e sem cache)');
   } finally {
     await mounter.unmount();

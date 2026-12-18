@@ -48,18 +48,18 @@ function req(port, method, p, body, headers = {}) {
   let srv;
   const engine = { index, tg, log: () => {}, apagarOrfas: (p) => srv._deleteOrphans(p) };
   const pa = new Pastas(engine);
-  pa._agendar = () => {}; // no teste chamamos processarPendentes na mão
+  pa._agendar = () => {}; // 测试中手动调用 processarPendentes
   srv = new DriveServer({ index, storage: tg, tmpDir: path.join(tmp, 't'), token: 't', log: () => {},
     ganchos: { canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p) } });
   const port = await srv.listen(0);
   const url = (p) => p;
 
-  // 1) pasta nova na unidade -> canal privado; arquivos vão para o canal da pasta
+  // 1) 云盘中新建文件夹 -> 私有频道；文件进入该文件夹的频道
   assert.strictEqual((await req(port, 'MKCOL', url('/Fotos'))).status, 201);
   const [r1, r2] = await Promise.all([req(port, 'PUT', '/Fotos/a.jpg', Buffer.from('AAAA')), req(port, 'PUT', '/Fotos/b.jpg', Buffer.from('BB'))]);
   assert.strictEqual(r1.status, 201); assert.strictEqual(r2.status, 201);
   await pa.processarPendentes();
-  assert.strictEqual(tg.chamadasCriar, 1, 'um canal só por pasta, mesmo com envios ao mesmo tempo');
+  assert.strictEqual(tg.chamadasCriar, 1, '每个文件夹只建一个频道，即使同时有上传');
   const canalFotos = [...tg.canais.values()][0];
   assert.strictEqual(canalFotos.title, 'Fotos');
   assert.strictEqual(canalFotos.msgs.size, 2, 'arquivos guardados no canal da pasta');
@@ -103,7 +103,7 @@ function req(port, method, p, body, headers = {}) {
   assert.ok(index.get('/Meus backup de fotos/depois.mp4'), 'envio novo pelo celular aparece');
   await pa.importar();
   assert.strictEqual(index.list('/Meus backup de fotos').length, 3, 'sem duplicar');
-  // os arquivos enviados pela unidade não são importados de novo
+  // 通过云盘上传的文件不会被重复导入
   assert.deepStrictEqual(index.list('/Imagens').map((n) => n.path).sort(), ['/Imagens/2024', '/Imagens/a.jpg', '/Imagens/solto.txt']);
   console.log('OK: canal criado no celular vira pasta sincronizada');
 
@@ -116,18 +116,18 @@ function req(port, method, p, body, headers = {}) {
   assert.ok(index.get('/Backup Celular/praia.jpg'), 'pasta acompanhou o nome do canal');
   console.log('OK: apagar e renomear pelo celular reflete na unidade');
 
-  // 7) apagar a pasta inteira: canal e mensagens ficam; não volta sozinha; dá para trazer de volta
+  // 7) 删除整个文件夹：频道和消息保留；不会自动恢复；可手动恢复
   const antes = canalFotos.msgs.size;
   await req(port, 'DELETE', '/Imagens');
-  assert.strictEqual(canalFotos.msgs.size, antes, 'apagar a pasta não apaga o canal');
+  assert.strictEqual(canalFotos.msgs.size, antes, '删除文件夹不会删除频道');
   await pa.detectar(); await pa.importar();
   assert.ok(!index.get('/Imagens'), 'pasta tirada não volta sozinha');
-  for (const m of canalFotos.msgs.values()) m.date -= 3600; // mensagens antigas (recuperáveis)
+  for (const m of canalFotos.msgs.values()) m.date -= 3600; // 旧消息（可恢复）
   pa.reativar(pa.lista().find((x) => x.path === '/Imagens').chave);
   await pa.importar();
   assert.ok(index.get('/Imagens/2024/c.txt'), 'volta no mesmo caminho (subpasta)');
   assert.ok(index.get('/Imagens/a.jpg') && index.get('/Imagens/solto.txt'));
-  console.log('OK: apagar a pasta preserva o canal e dá para trazer de volta');
+  console.log('OK：删除文件夹会保留频道，且可恢复');
 
   // 8) canal apagado no Telegram -> pasta sai da unidade
   tg.canais.delete(cel.id);
@@ -135,12 +135,12 @@ function req(port, method, p, body, headers = {}) {
   assert.ok(!index.get('/Backup Celular'));
   console.log('OK: canal apagado no Telegram some da unidade');
 
-  // 9) outro computador: as pastas vão junto na mesclagem
+  // 9) 其他电脑：文件夹随合并一起同步
   const base = { rev: 1, nodes: [], meta: {} };
   const local = index.toJSON();
   const r = mesclarIndices(base, { rev: 1, nodes: [], meta: {} }, local);
   assert.ok(Object.values(r.json.meta.pastas).some((e) => e.title === 'Imagens'));
-  console.log('OK: pastas-canal vão para os outros computadores');
+  console.log('OK：文件夹频道同步到其他电脑');
 
   await srv.close();
   fs.rmSync(tmp, { recursive: true, force: true });

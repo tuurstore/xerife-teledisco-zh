@@ -1,19 +1,19 @@
-# gerados pelo build.bat (os .exe vão para a página de Releases)
+# 由 build.bat 生成（.exe 发布到 Releases 页面）
 node_modules/
 dist/
 *.log
 
-# chave do app no Telegram (cada um grava a sua: node build/definir-chave.js)
+# Telegram 应用密钥（各人自行写入：node build/definir-chave.js）
 src/chave-api.dat
 dados/
 TeleDisco-dados/
 
-# binários de apoio (baixar: veja "Compilar a partir do código" no README)
+# 辅助二进制文件（下载方法见 README 的“从源码编译”）
 vendor/rclone.exe
 vendor/winfsp.msi
 
-# material do artigo do site (imagens grandes e prints de trabalho)
+# 网站文章素材（大图和截图）
 artigo/
 
-# configurações locais
+# 本地配置
 .claude/

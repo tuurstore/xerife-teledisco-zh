@@ -1,8 +1,8 @@
 'use strict';
-// Cache de carregamento ("prévias"): guarda em disco só o 1º trecho (1 MB) de cada arquivo e, em vídeos,
-// o último (onde fica o índice do MP4). É o que o Windows lê para miniaturas, ícones, duração e
-// propriedades — então abrir uma pasta fica rápido sem baixar os arquivos inteiros.
-// Fica em dados\previas, sobrevive a reinícios e se limita sozinho (apaga os mais antigos).
+// 加载缓存（"预览"）：磁盘上只保存每个文件的开头片段（1 MB），视频还会保存
+// 末尾片段（MP4 索引所在处）。Windows 读取这些来生成缩略图、图标、时长和
+// 属性——因此无需下载整个文件，打开文件夹也很快。
+// 位于 dados\previas，重启后保留，并自动限制大小（删除最旧的内容）。
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');

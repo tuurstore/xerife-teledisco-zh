@@ -10,6 +10,8 @@
 </p>
 
 > **关于本汉化版：** 这是 [XerifeTech-code/xerife-teledisco](https://github.com/XerifeTech-code/xerife-teledisco) 的简体中文汉化版本，仅翻译界面文字、日志与文档，程序逻辑与原版完全一致。原作者 **Xerife Tech**，署名与许可协议均按原样保留。本汉化版非官方、与原作者无关联。
+>
+> **已向原作者报备：** 已在原项目 [Issue #9](https://github.com/XerifeTech-code/xerife-teledisco/issues/9) 中公开说明本汉化版的性质（非官方、免费、不冒充原版）。本汉化版无意侵犯原作者权利；**若原作者不同意，将按其要求移除本仓库及发布内容**。
 
 <p align="center">
   <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.10.0%20beta-22E1FF?style=for-the-badge" alt="版本 0.10.0 beta">

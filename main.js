@@ -20,7 +20,7 @@ const rclonePath = app.isPackaged ? path.join(process.resourcesPath, 'vendor', '
 const iconPath = path.join(__dirname, 'assets', 'icon.ico');
 const winfspMsi = app.isPackaged ? path.join(process.resourcesPath, 'vendor', 'winfsp.msi') : path.join(__dirname, 'vendor', 'winfsp.msi');
 
-// ---------- Config com segredos cifrados (safeStorage / DPAPI do Windows) ----------
+// ---------- 配置：密钥加密存储（safeStorage / Windows DPAPI） ----------
 // 登录信息持久化，防损坏：
 //  - 密钥由 Windows 加密（DPAPI，仅本机当前用户可解）；
 //  - 若 DPAPI 不可用，改用本地密钥加密（AES-256-GCM），不存明文；
@@ -28,7 +28,7 @@ const winfspMsi = app.isPackaged ? path.join(process.resourcesPath, 'vendor', 'w
 //  - 备用副本（config.json.bak）：config.json 损坏时启用（如断电）。
 const SECRET_KEYS = ['apiHash', 'session', 'chaveCifra'];
 const naoLidos = {}; // 无法解密的密钥：原样保留
-// Registro em arquivo (dados\registro.log) — ajuda a entender problemas sem precisar de console.
+// 写入日志文件（dados\registro.log）——无需打开控制台也能排查问题。
 const arqRegistro = path.join(dataDir, 'registro.log');
 function registrar(line) {
   try {
@@ -72,7 +72,7 @@ function lerArquivoConfig() {
 function loadConfig() {
   const raw = lerArquivoConfig();
   const cfg = { ...raw };
-  registrar(`--- Iniciando v${app.getVersion()} (${app.isPackaged ? 'instalado' : 'dev'}) dados=${dataDir} cifra=${safeStorage.isEncryptionAvailable()}`);
+  registrar(`--- 启动 v${app.getVersion()} (${app.isPackaged ? '已安装' : '开发版'}) 数据目录=${dataDir} 加密=${safeStorage.isEncryptionAvailable()}`);
   for (const k of SECRET_KEYS) {
     if (raw[k + 'Enc']) {
       try { cfg[k] = decifrarSegredo(raw[k + 'Enc']); registrar(`${k}: lido (${cfg[k].length})`); }
@@ -117,7 +117,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
-  if (process.env.TELEDISCO_SHOT && !app.isPackaged) { // teste: salva print da janela e fecha
+  if (process.env.TELEDISCO_SHOT && !app.isPackaged) { // 测试：保存窗口截图后关闭
     win.webContents.on('did-finish-load', () => setTimeout(async () => {
       fs.writeFileSync(process.env.TELEDISCO_SHOT, (await win.webContents.capturePage()).toPNG());
       quitting = true; app.exit(0);
@@ -128,7 +128,7 @@ function createWindow() {
     e.preventDefault();
     win.hide();
     if (!config.trayHintShown && tray) {
-      tray.displayBalloon({ title: 'Xerife TeleDisco', content: 'Continua rodando aqui na bandeja. A unidade segue montada.', iconType: 'info' });
+      tray.displayBalloon({ title: 'Xerife TeleDisco', content: '程序仍在托盘中运行，云盘保持挂载状态。', iconType: 'info' });
       config.trayHintShown = true; saveConfig(config);
     }
     if (!config.ytOpened) { config.ytOpened = true; saveConfig(config); shell.openExternal(YT_URL); }
@@ -138,17 +138,17 @@ function createWindow() {
 function updateTray(state) {
   if (!tray) return;
   const m = state && state.mounted;
-  tray.setToolTip(m ? `Xerife TeleDisco — unidade ${m.letter}: montada` : 'Xerife TeleDisco');
+  tray.setToolTip(m ? `Xerife TeleDisco — 云盘 ${m.letter}: 已挂载` : 'Xerife TeleDisco');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Abrir Xerife TeleDisco', click: () => { win.show(); win.focus(); } },
-    m ? { label: `Abrir unidade ${m.letter}:`, click: () => shell.openPath(`${m.letter}:\\`) } : { label: 'Montar unidade', enabled: state && state.status === 'conectado', click: () => doMount() },
-    m ? { label: 'Desmontar', click: () => engine.unmount() } : { type: 'separator' },
+    { label: '打开 Xerife TeleDisco', click: () => { win.show(); win.focus(); } },
+    m ? { label: `打开云盘 ${m.letter}:`, click: () => shell.openPath(`${m.letter}:\\`) } : { label: '挂载云盘', enabled: state && state.status === 'conectado', click: () => doMount() },
+    m ? { label: '卸载云盘', click: () => engine.unmount() } : { type: 'separator' },
     { type: 'separator' },
-    { label: 'Sair', click: () => quitApp() },
+    { label: '退出', click: () => quitApp() },
   ]));
 }
 
-// ---------- WinFsp (vem junto no app): sem ele a unidade fica limitada a arquivos de 50 MB ----------
+// ---------- WinFsp（随程序附带）：没有它，云盘单文件上限为 50 MB ----------
 let instalandoWinfsp = null;
 function instalarWinfsp() {
   if (winfspInstalled()) return Promise.resolve(true);
@@ -177,7 +177,7 @@ async function doMount(letter) {
     await instalarWinfsp();
   }
   try { return await engine.mount(letter); }
-  catch (e) { engine.log('Erro ao montar:', e.message); throw e; }
+  catch (e) { engine.log('挂载出错：', e.message); throw e; }
 }
 
 async function quitApp() {
@@ -208,7 +208,7 @@ app.whenReady().then(async () => {
   updateTray(engine.state());
   engine.refreshLetters();
 
-  // reconecta sozinho e monta se estava configurado
+  // 自动重连，并按配置自动挂载云盘
   try {
     await engine.resume();
   } catch (e) { engine.log('自动重连失败：', e.message); }
@@ -221,7 +221,7 @@ app.on('before-quit', (e) => { if (!quitting) { e.preventDefault(); quitApp(); }
 // ---------- IPC（仅 invoke；渲染进程无 Node） ----------
 const wrap = (fn) => async (_e, ...args) => {
   try { return { ok: true, data: await fn(...args) }; }
-  catch (e) { const m = traduz(e); if (engine) engine.log('Erro:', m); return { ok: false, error: m }; }
+  catch (e) { const m = traduz(e); if (engine) engine.log('错误：', m); return { ok: false, error: m }; }
 };
 function traduz(e) {
   const m = e.errorMessage || e.message || String(e);
@@ -231,7 +231,7 @@ function traduz(e) {
     PHONE_CODE_EXPIRED: '验证码已过期，请重新获取。',
     PASSWORD_HASH_INVALID: '两步验证密码错误。',
     API_ID_INVALID: '此 TeleDisco 副本的应用密钥无效，请下载最新版本。',
-    FLOOD_WAIT: 'Muitas tentativas. Aguarde alguns minutos.',
+    FLOOD_WAIT: '尝试次数过多，请等待几分钟后再试。',
     PHONE_NUMBER_BANNED: '该号码已被 Telegram 封禁。',
   };
   for (const k of Object.keys(map)) if (m.includes(k)) return map[k];
@@ -251,7 +251,7 @@ ipcMain.handle('desmontar', wrap(() => engine.unmount()));
 ipcMain.handle('instalarWinfsp', wrap(async () => {
   const ok = await instalarWinfsp();
   if (!ok) throw new Error('WinFsp 未安装。请重试，并在 Windows 请求权限时点击“是”。');
-  // estava no modo limitado: remonta no modo completo
+  // 之前处于受限模式：现在以完整模式重新挂载
   if (engine.mounter.letter && engine.mounter.mode !== 'rclone') { const L = engine.mounter.letter; await engine.unmount(); await doMount(L); }
   return true;
 }));
@@ -295,7 +295,7 @@ ipcMain.handle('salvarOpcoes', wrap(async (o) => {
   return true;
 }));
 ipcMain.handle('escolherPastaCache', wrap(async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Pasta do cache do TeleDisco', properties: ['openDirectory', 'createDirectory'], defaultPath: engine._pastaCache() });
+  const r = await dialog.showOpenDialog(win, { title: 'TeleDisco 缓存文件夹', properties: ['openDirectory', 'createDirectory'], defaultPath: engine._pastaCache() });
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
   if (engine.mounter.letter && p.toUpperCase().startsWith(engine.mounter.letter + ':')) throw new Error('缓存不能放在 TeleDisco 云盘内部。');
